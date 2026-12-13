@@ -143,7 +143,38 @@ def taste_match(a_id, b_id):
 
     return round((1 - avg_diff / 4) * 100), len(shared)
 
-
+def recommend_users(me_id, exclude_ids, limit=5):
+    """Suggest users who've logged the same titles as me.
+    Ranked by number of shared titles, then by how closely we rate them."""
+    latest = {}  # user_id -> {media_id: rating}, later posts overwrite earlier
+    for p in Post.query.order_by(Post.created):
+        if p.rating:  # 0 = no rating
+            latest.setdefault(p.user_id, {})[p.media_id] = p.rating
+    mine = latest.get(me_id, {})
+    if not mine:
+        return []
+    out = []
+    for uid, theirs in latest.items():
+        if uid == me_id or uid in exclude_ids:
+            continue
+        shared = set(mine) & set(theirs)
+        if not shared:
+            continue
+        avg_diff = sum(abs(mine[m] - theirs[m]) for m in shared) / len(shared)
+        out.append({
+            "user_id": uid,
+            "shared": len(shared),
+            "match": round((1 - avg_diff / 4) * 100),
+            "media_ids": list(shared),
+        })
+    out.sort(key=lambda r: (-r["shared"], -r["match"]))
+    out = out[:limit]
+    users = {u.id: u for u in User.query.filter(User.id.in_([r["user_id"] for r in out]))}
+    media = {m.id: m for m in MediaItem.query.filter(
+        MediaItem.id.in_({m for r in out for m in r["media_ids"][:3]}))}
+    return [{"user": users[r["user_id"]], "shared": r["shared"], "match": r["match"],
+             "titles": [media[m].title for m in r["media_ids"][:3]]}
+            for r in out]
 
 # ---------- auth ----------
 @app.route("/register", methods=["GET", "POST"])
@@ -278,10 +309,12 @@ def create_post():
         rating = int(request.form.get("rating", ""))
     except ValueError:
         rating = 0
+        if status != "finished":
+            rating = 0  # can only rate things you've finished
     review = request.form.get("review", "").strip()[:500]
     if not title or len(title) > 200 or mtype not in TYPES or status not in STATUSES \
-            or not 1 <= rating <= 5:
-        flash("Please fill in the title, type, rating (1-5) and status.")
+        or (status == "finished" and not 1 <= rating <= 5):
+        flash("Please fill in the title, type and status (rate it if you've finished).")
         return redirect(url_for("feed"))
     item = get_or_create_media(title, mtype)
     db.session.add(Post(user_id=me.id, media_id=item.id, rating=rating,
@@ -411,7 +444,8 @@ def people():
 def media(media_id):
     item = db.session.get(MediaItem, media_id) or abort(404)
     posts = Post.query.filter_by(media_id=item.id).order_by(Post.created.desc()).all()
-    avg = db.session.query(func.avg(Post.rating)).filter_by(media_id=item.id).scalar()
+    avg = db.session.query(func.avg(Post.rating)).filter(
+        Post.media_id == item.id, Post.rating > 0).scalar()
     return render_template("media.html", item=item, posts=posts,
                            avg=round(avg, 2) if avg else None)
 

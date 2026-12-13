@@ -6,6 +6,19 @@ if (postDialog) {
   });
   document.getElementById("close-post").addEventListener("click", () => postDialog.close());
   postDialog.addEventListener("click", (e) => { if (e.target === postDialog) postDialog.close(); });
+
+// Rating is required when finished, and unavailable otherwise.
+  const statusSel = postDialog.querySelector("select[name=status]");
+  const ratingSel = postDialog.querySelector("select[name=rating]");
+  const syncRating = () => {
+    const finished = statusSel.value === "finished";
+    ratingSel.disabled = !finished;
+    ratingSel.required = finished;
+    if (!finished) ratingSel.selectedIndex = 0;
+  };
+  statusSel.addEventListener("change", syncRating);
+  syncRating();
+ 
 }
 
 document.addEventListener("click", async (e) => {

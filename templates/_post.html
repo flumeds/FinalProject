@@ -6,7 +6,7 @@
   </div>
   <h3><span class="tag">{{ p.media.type }}</span>
     <a href="{{ url_for('media', media_id=p.media.id) }}">{{ p.media.title }}</a>
-    <span class="stars">{{ "★" * p.rating }}{{ "☆" * (5 - p.rating) }}</span></h3>
+    {% if p.rating %}<span class="stars">{{ "★" * p.rating }}{{ "☆" * (5 - p.rating) }}</span>{% endif %}</h3>
   {% if p.review %}<p>{{ p.review }}</p>{% endif %}
   <div class="actions">
     <button class="like {{ 'on' if p.id in liked_ids }}" data-id="{{ p.id }}">♥ <span>{{ p.likes|length }}</span></button>
