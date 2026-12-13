@@ -5,7 +5,8 @@
   <p class="muted">{{ followers }} followers · {{ following }} following · {{ posts|length }} posts</p>
   {% if u.id != me.id %}
     <form method="post" action="{{ url_for('unfollow' if is_following else 'follow', username=u.username) }}" class="inline">
-      <button>{{ "Unfollow" if is_following else "Follow" }}</button>
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="follow-btn {{ 'following' if is_following else 'follow' }}">{{ "Following" if is_following else "Follow" }}</button>
     </form>
     {% if match is not none %}
       <p class="match"><b>{{ match }}%</b> taste match <span class="muted">(based on {{ shared }} title{{ "s" if shared != 1 }} you both rated)</span></p>

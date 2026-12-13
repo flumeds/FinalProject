@@ -14,6 +14,9 @@ input, select, textarea { width:100%; padding:.5rem .6rem; border:1px solid var(
 .postform { display:grid; grid-template-columns:1fr 2fr 1fr 1fr; gap:.5rem; }
 .postform textarea, .postform button { grid-column:1 / -1; }
 button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:.5rem 1rem; font:inherit; cursor:pointer; }
+button.follow-btn.follow { background:var(--accent); color:#fff; }
+button.follow-btn.following { background:#e6f4ea; color:#137333; border:1px solid #b7e1c4; }
+button.follow-btn.following:hover { background:#fce8e6; color:#c5221f; border-color:#f6aea9; }
 button.link { background:none; color:var(--muted); padding:0 .3rem; }
 form.inline { display:inline; }
 .tag { background:#ece9ff; color:var(--accent); border-radius:6px; padding:.05rem .45rem; font-size:.8rem; text-transform:uppercase; }
