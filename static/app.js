@@ -23,3 +23,183 @@ document.addEventListener("click", async (e) => {
     btn.disabled = false;
   }
 });
+
+//Movie APi
+// TMDB movie and TV show search
+const mediaType = document.getElementById("media-type");
+const mediaTitle = document.getElementById("media-title");
+const mediaResults = document.getElementById("media-results");
+const mediaPreview = document.getElementById("media-preview");
+
+if (mediaType && mediaTitle && mediaResults && mediaPreview) {
+  let searchTimer;
+  let searchVersion = 0;
+
+  // Clear previous search results
+  function clearResults() {
+    mediaResults.replaceChildren();
+    mediaResults.hidden = true;
+  }
+
+  // Clear the selected movie preview
+  function clearPreview() {
+    mediaPreview.replaceChildren();
+    mediaPreview.hidden = true;
+  }
+
+  // Check if the selected type supports TMDB
+  function supportsSearch() {
+    return mediaType.value === "movie" ||
+           mediaType.value === "show";
+  }
+
+  // Reset search when media type changes
+  mediaType.addEventListener("change", () => {
+    clearTimeout(searchTimer);
+    searchVersion++;
+    clearResults();
+    clearPreview();
+    mediaTitle.value = "";
+
+    mediaTitle.placeholder = supportsSearch()
+      ? "Search for a movie or TV show..."
+      : "Enter title...";
+  });
+
+  // Search while the user types
+  mediaTitle.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchVersion++;
+
+    clearResults();
+    clearPreview();
+
+    const query = mediaTitle.value.trim();
+
+    if (!supportsSearch() || query.length < 2) {
+      return;
+    }
+
+    const version = searchVersion;
+    const type = mediaType.value;
+
+    // Wait before sending an API request
+    searchTimer = setTimeout(() => {
+      searchMedia(query, type, version);
+    }, 400);
+  });
+
+  // Request results from the Flask backend
+  async function searchMedia(query, type, version) {
+    mediaResults.hidden = false;
+    mediaResults.textContent = "Searching...";
+
+    try {
+      const response = await fetch(
+        `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`
+      );
+
+      if (!response.ok) {
+        throw new Error("Search failed");
+      }
+
+      const results = await response.json();
+
+      // Ignore outdated search responses
+      if (version !== searchVersion) return;
+
+      mediaResults.replaceChildren();
+
+      if (results.length === 0) {
+        mediaResults.textContent = "No results found.";
+        return;
+      }
+
+      results.forEach(item => {
+        const result = document.createElement("button");
+
+        result.type = "button";
+        result.className = "media-result";
+
+        // Movie poster
+        if (item.poster) {
+          const poster = document.createElement("img");
+          poster.src = item.poster;
+          poster.alt = item.title;
+          result.appendChild(poster);
+        }
+
+        // Movie information
+        const info = document.createElement("div");
+        info.className = "media-result-info";
+
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+
+        const year = document.createElement("small");
+        year.textContent = item.release_date
+          ? item.release_date.slice(0, 4)
+          : "Unknown release date";
+
+        info.appendChild(title);
+        info.appendChild(year);
+        result.appendChild(info);
+
+        // Select a movie or show
+        result.addEventListener("click", () => {
+          selectMedia(item);
+        });
+
+        mediaResults.appendChild(result);
+      });
+
+    } catch (error) {
+      if (version !== searchVersion) return;
+
+      mediaResults.textContent =
+        "Search unavailable. You can enter the title manually.";
+
+      console.error(error);
+    }
+  }
+
+  // Display the selected movie or TV show
+  function selectMedia(item) {
+    clearTimeout(searchTimer);
+    searchVersion++;
+
+    mediaTitle.value = item.title;
+
+    clearResults();
+    clearPreview();
+
+    mediaPreview.hidden = false;
+
+    if (item.poster) {
+      const poster = document.createElement("img");
+      poster.src = item.poster;
+      poster.alt = item.title;
+      mediaPreview.appendChild(poster);
+    }
+
+    const info = document.createElement("div");
+
+    const title = document.createElement("h3");
+    title.textContent = item.title;
+
+    const release = document.createElement("p");
+    release.textContent = item.release_date
+      ? `Released: ${item.release_date}`
+      : "Release date unavailable";
+
+    const description = document.createElement("p");
+    description.textContent =
+      item.description || "No description available.";
+
+    info.appendChild(title);
+    info.appendChild(release);
+    info.appendChild(description);
+
+    mediaPreview.appendChild(info);
+  }
+}

@@ -40,3 +40,124 @@ button.like.on { background:#ffe3e8; color:#d6284a; }
 .reply-form { display:flex; gap:.5rem; margin-top:.6rem; }
 .reply-form input { flex:1; }
 @media (max-width:640px) { .postform, .shelves { grid-template-columns:1fr; } }
+
+/* TMDB search results */
+#media-results {
+  grid-column: 1 / -1;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: .5rem;
+}
+
+/* Individual search result */
+.media-result {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  width: 100%;
+  padding: .6rem;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.media-result:hover {
+  background: #ece9ff;
+}
+
+.media-result:last-child {
+  border-bottom: 0;
+}
+
+/* Search result poster */
+.media-result img {
+  width: 50px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+/* Search result information */
+.media-result-info {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.media-result-info small {
+  color: var(--muted);
+}
+
+/* Selected movie or TV show preview */
+#media-preview {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#media-preview img {
+  width: 110px;
+  height: auto;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+#media-preview h3 {
+  margin: 0 0 .5rem;
+  color: var(--ink);
+}
+
+#media-preview p {
+  margin: .4rem 0;
+  font-size: .9rem;
+}
+
+/* Hide search results and preview when inactive */
+#media-results[hidden],
+#media-preview[hidden] {
+  display: none;
+}
+
+/* New post dialog */
+#post-dialog {
+  width: 680px;
+  max-width: calc(100% - 2rem);
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: auto;
+}
+
+#post-dialog::backdrop {
+  background: rgba(0, 0, 0, .5);
+}
+
+/* Improve post form layout */
+.postform {
+  grid-template-columns: 1fr 2fr;
+}
+
+.postform input,
+.postform select {
+  min-width: 0;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 640px) {
+  .postform {
+    grid-template-columns: 1fr;
+  }
+
+  #media-preview img {
+    width: 80px;
+  }
+}

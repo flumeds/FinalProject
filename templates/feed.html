@@ -12,8 +12,7 @@
   <form method="post" action="{{ url_for('create_post') }}" class="postform">
     <select name="type">{% for t in TYPES %}<option>{{ t }}</option>{% endfor %}</select>
     <input name="title" placeholder="Title (e.g. Dune)" maxlength="200" required>
-    <select name="rating">{% for r in [5,4,3,2,1] %}<option value="{{ r }}">{{ "★" * r }}</option>{% endfor %}</select>
-    <select name="status">{% for s in STATUSES %}<option>{{ s }}</option>{% endfor %}</select>
+    <select name="rating"><option value="0">No rating</option>{% for r in [5,4,3,2,1] %}<option value="{{ r }}">{{ "★" * r }}</option>{% endfor %}</select>    <select name="status">{% for s in STATUSES %}<option>{{ s }}</option>{% endfor %}</select>
     <textarea name="review" maxlength="500" placeholder="Your take (optional)"></textarea>
     <button>Post</button>
   </form>

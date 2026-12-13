@@ -1,4 +1,6 @@
 import os
+import requests
+from dotenv import load_dotenv
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -7,6 +9,12 @@ from flask import (Flask, render_template, request, redirect, url_for,
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
+
+load_dotenv()
+
+TMDB_API_TOKEN = os.environ.get("TMDB_API_TOKEN")
+TMDB_BASE_URL = "https://api.themoviedb.org/3"
+TMDB_IMAGE_URL = "https://image.tmdb.org/t/p/w500"
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
@@ -114,17 +122,27 @@ def get_or_create_media(title, mtype):
 
 def taste_match(a_id, b_id):
     """Return (percent, shared_count) comparing latest rating per title."""
+
     def ratings(uid):
         out = {}
+
         for p in Post.query.filter_by(user_id=uid).order_by(Post.created):
-            out[p.media_id] = p.rating  # later posts overwrite earlier ones
+            if p.rating:
+                if p.rating:  # 0 = no rating; later ratings overwrite earlier ones
+                    out[p.media_id] = p.rating
+
         return out
+
     ra, rb = ratings(a_id), ratings(b_id)
     shared = set(ra) & set(rb)
+
     if not shared:
         return None, 0
+
     avg_diff = sum(abs(ra[m] - rb[m]) for m in shared) / len(shared)
+
     return round((1 - avg_diff / 4) * 100), len(shared)
+
 
 
 # ---------- auth ----------
@@ -166,6 +184,74 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+# ---------- TMDB API ----------
+@app.route("/api/search")
+@login_required
+def search_media():
+
+    query = request.args.get("q", "").strip()
+    mtype = request.args.get("type", "movie")
+
+    if not query:
+        return jsonify([])
+
+    if mtype not in ["movie", "show"]:
+        return jsonify([])
+
+    if not TMDB_API_TOKEN:
+        return jsonify({"error": "TMDB token missing"}), 500
+
+    endpoint = "movie" if mtype == "movie" else "tv"
+
+    headers = {
+        "Authorization": f"Bearer {TMDB_API_TOKEN}",
+        "accept": "application/json"
+    }
+
+    params = {
+        "query": query,
+        "language": "en-US",
+        "include_adult": "false"
+    }
+
+    try:
+        response = requests.get(
+            f"{TMDB_BASE_URL}/search/{endpoint}",
+            headers=headers,
+            params=params,
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        results = []
+
+        for item in response.json().get("results", [])[:10]:
+
+            poster = item.get("poster_path")
+
+            results.append({
+                "id": item["id"],
+                "title": item.get("title") or item.get("name"),
+                "description": item.get("overview", ""),
+                "release_date": (
+                    item.get("release_date")
+                    or item.get("first_air_date")
+                    or ""
+                ),
+                "poster": (
+                    TMDB_IMAGE_URL + poster if poster else None
+                ),
+                "rating": item.get("vote_average", 0),
+                "type": mtype
+            })
+
+        return jsonify(results)
+
+    except requests.RequestException:
+        return jsonify({
+            "error": "Unable to retrieve media from TMDB."
+        }), 502
 
 # ---------- feed & posting ----------
 @app.route("/")
