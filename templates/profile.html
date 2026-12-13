@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>@{{ u.username }}</h2>
+  <p class="muted">{{ followers }} followers · {{ following }} following · {{ posts|length }} posts</p>
+  {% if u.id != me.id %}
+    <form method="post" action="{{ url_for('unfollow' if is_following else 'follow', username=u.username) }}" class="inline">
+      <button>{{ "Unfollow" if is_following else "Follow" }}</button>
+    </form>
+    {% if match is not none %}
+      <p class="match"><b>{{ match }}%</b> taste match <span class="muted">(based on {{ shared }} title{{ "s" if shared != 1 }} you both rated)</span></p>
+    {% else %}
+      <p class="muted">No titles in common yet, so no taste match.</p>
+    {% endif %}
+  {% endif %}
+</section>
+<div class="shelves">
+  {% for s in STATUSES %}
+  <div class="card"><h3>{{ {"want to": "Want to", "in progress": "In progress", "finished": "Finished"}[s] }}</h3>
+    {% for m in shelves[s] %}<div><span class="tag">{{ m.type }}</span> <a href="{{ url_for('media', media_id=m.id) }}">{{ m.title }}</a></div>
+    {% else %}<span class="muted">Empty</span>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<h2>Posts</h2>
+{% for p in posts %}{% include "_post.html" %}{% else %}<p class="muted">No posts yet.</p>{% endfor %}
+{% endblock %}

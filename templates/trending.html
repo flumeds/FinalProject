@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Most liked this week</h2>
+{% include "_filter.html" %}
+{% for p in posts %}{% include "_post.html" %}
+{% else %}<p class="muted">No likes this week yet.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,32 @@
+:root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --muted:#7a7a80; --accent:#5b4bdb; --line:#e4e2da; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+nav { display:flex; gap:1rem; align-items:center; padding:.8rem 1.2rem; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+nav .brand { font-weight:800; color:var(--accent); font-size:1.2rem; margin-right:auto; text-decoration:none; }
+a { color:var(--accent); }
+main { max-width:720px; margin:1.5rem auto; padding:0 1rem; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem 1.2rem; margin-bottom:1rem; }
+.card.narrow { max-width:380px; margin:3rem auto; }
+.muted { color:var(--muted); font-size:.9rem; }
+.flash { background:#fff4d6; border:1px solid #f0d58a; padding:.6rem 1rem; border-radius:8px; margin-bottom:1rem; }
+label { display:block; margin-bottom:.8rem; }
+input, select, textarea { width:100%; padding:.5rem .6rem; border:1px solid var(--line); border-radius:8px; font:inherit; }
+.postform { display:grid; grid-template-columns:1fr 2fr 1fr 1fr; gap:.5rem; }
+.postform textarea, .postform button { grid-column:1 / -1; }
+button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:.5rem 1rem; font:inherit; cursor:pointer; }
+button.link { background:none; color:var(--muted); padding:0 .3rem; }
+form.inline { display:inline; }
+.tag { background:#ece9ff; color:var(--accent); border-radius:6px; padding:.05rem .45rem; font-size:.8rem; text-transform:uppercase; }
+.stars { color:#e5a50a; letter-spacing:1px; margin-left:.4rem; }
+.post h3 { margin:.3rem 0; }
+.actions { display:flex; gap:.5rem; align-items:center; }
+button.like { background:#f1f0ec; color:var(--muted); }
+button.like.on { background:#ffe3e8; color:#d6284a; }
+.filters { display:flex; gap:.5rem; margin-bottom:1rem; }
+.filters a { padding:.25rem .8rem; border-radius:999px; background:var(--card); border:1px solid var(--line); text-decoration:none; color:var(--ink); text-transform:capitalize; }
+.filters a.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.shelves { display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem; }
+.shelves h3 { margin-top:0; }
+.match { font-size:1.1rem; }
+.row { display:flex; justify-content:space-between; align-items:center; }
+@media (max-width:640px) { .postform, .shelves { grid-template-columns:1fr; } }

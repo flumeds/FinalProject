@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>People</h2>
+{% for u in users %}
+<div class="card row">
+  <a href="{{ url_for('profile', username=u.username) }}"><b>@{{ u.username }}</b></a>
+  <form method="post" action="{{ url_for('unfollow' if u.id in following else 'follow', username=u.username) }}" class="inline">
+    <button>{{ "Unfollow" if u.id in following else "Follow" }}</button>
+  </form>
+</div>
+{% else %}<p class="muted">No other users yet.</p>{% endfor %}
+{% endblock %}

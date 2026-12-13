@@ -1,0 +1,4 @@
+<div class="filters">
+  <a class="{{ 'active' if not ftype }}" href="?">All</a>
+  {% for t in TYPES %}<a class="{{ 'active' if ftype == t }}" href="?type={{ t }}">{{ t }}s</a>{% endfor %}
+</div>

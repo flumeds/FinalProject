@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2><span class="tag">{{ item.type }}</span> {{ item.title }}</h2>
+  {% if avg %}<p class="match"><b>{{ avg }}</b> / 5 average <span class="muted">from {{ posts|length }} post{{ "s" if posts|length != 1 }}</span></p>{% endif %}
+</section>
+{% for p in posts %}{% include "_post.html" %}{% endfor %}
+{% endblock %}

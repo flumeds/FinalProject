@@ -1,0 +1,304 @@
+import os
+from datetime import datetime, timedelta
+from functools import wraps
+
+from flask import (Flask, render_template, request, redirect, url_for,
+                   session, flash, jsonify, abort)
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import func
+from werkzeug.security import generate_password_hash, check_password_hash
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
+db_url = os.environ.get("DATABASE_URL", "sqlite:///media.db")
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = db_url
+db = SQLAlchemy(app)
+
+TYPES = ["game", "book", "movie", "show"]
+STATUSES = ["want to", "in progress", "finished"]
+
+
+# ---------- models ----------
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(30), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+
+
+class MediaItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    title_key = db.Column(db.String(200), nullable=False)  # lowercase, for matching
+    type = db.Column(db.String(10), nullable=False)
+    __table_args__ = (db.UniqueConstraint("title_key", "type"),)
+
+
+class Post(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    media_id = db.Column(db.Integer, db.ForeignKey("media_item.id"), nullable=False)
+    rating = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), nullable=False)
+    review = db.Column(db.Text, default="")
+    created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    user = db.relationship("User")
+    media = db.relationship("MediaItem")
+    likes = db.relationship("Like", cascade="all, delete-orphan")
+
+
+class Follow(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    follower_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    followed_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    __table_args__ = (db.UniqueConstraint("follower_id", "followed_id"),)
+
+
+class Like(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=False)
+    created = db.Column(db.DateTime, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint("user_id", "post_id"),)
+
+
+# ---------- helpers ----------
+def current_user():
+    uid = session.get("uid")
+    return db.session.get(User, uid) if uid else None
+
+
+def login_required(f):
+    @wraps(f)
+    def wrapper(*a, **kw):
+        if not current_user():
+            return redirect(url_for("login"))
+        return f(*a, **kw)
+    return wrapper
+
+
+@app.context_processor
+def inject():
+    me = current_user()
+    liked = set()
+    if me:
+        liked = {l.post_id for l in Like.query.filter_by(user_id=me.id)}
+    return dict(me=me, liked_ids=liked, TYPES=TYPES, STATUSES=STATUSES)
+
+
+def get_or_create_media(title, mtype):
+    title = " ".join(title.split())
+    key = title.lower()
+    item = MediaItem.query.filter_by(title_key=key, type=mtype).first()
+    if not item:
+        item = MediaItem(title=title, title_key=key, type=mtype)
+        db.session.add(item)
+        db.session.flush()
+    return item
+
+
+def taste_match(a_id, b_id):
+    """Return (percent, shared_count) comparing latest rating per title."""
+    def ratings(uid):
+        out = {}
+        for p in Post.query.filter_by(user_id=uid).order_by(Post.created):
+            out[p.media_id] = p.rating  # later posts overwrite earlier ones
+        return out
+    ra, rb = ratings(a_id), ratings(b_id)
+    shared = set(ra) & set(rb)
+    if not shared:
+        return None, 0
+    avg_diff = sum(abs(ra[m] - rb[m]) for m in shared) / len(shared)
+    return round((1 - avg_diff / 4) * 100), len(shared)
+
+
+# ---------- auth ----------
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if not (3 <= len(username) <= 30) or not username.replace("_", "").isalnum():
+            flash("Username must be 3-30 letters, numbers or underscores.")
+        elif len(password) < 8:
+            flash("Password must be at least 8 characters.")
+        elif User.query.filter(func.lower(User.username) == username.lower()).first():
+            flash("That username is taken.")
+        else:
+            u = User(username=username, password_hash=generate_password_hash(password))
+            db.session.add(u)
+            db.session.commit()
+            session["uid"] = u.id
+            return redirect(url_for("feed"))
+    return render_template("auth.html", mode="register")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        u = User.query.filter(
+            func.lower(User.username) == request.form.get("username", "").strip().lower()
+        ).first()
+        if u and check_password_hash(u.password_hash, request.form.get("password", "")):
+            session["uid"] = u.id
+            return redirect(url_for("feed"))
+        flash("Wrong username or password.")
+    return render_template("auth.html", mode="login")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+# ---------- feed & posting ----------
+@app.route("/")
+@login_required
+def feed():
+    me = current_user()
+    ftype = request.args.get("type", "")
+    ids = [f.followed_id for f in Follow.query.filter_by(follower_id=me.id)] + [me.id]
+    q = Post.query.filter(Post.user_id.in_(ids))
+    if ftype in TYPES:
+        q = q.join(MediaItem).filter(MediaItem.type == ftype)
+    posts = q.order_by(Post.created.desc()).limit(100).all()
+    return render_template("feed.html", posts=posts, ftype=ftype)
+
+
+@app.route("/post", methods=["POST"])
+@login_required
+def create_post():
+    me = current_user()
+    title = request.form.get("title", "").strip()
+    mtype = request.form.get("type", "")
+    status = request.form.get("status", "")
+    try:
+        rating = int(request.form.get("rating", ""))
+    except ValueError:
+        rating = 0
+    review = request.form.get("review", "").strip()[:500]
+    if not title or len(title) > 200 or mtype not in TYPES or status not in STATUSES \
+            or not 1 <= rating <= 5:
+        flash("Please fill in the title, type, rating (1-5) and status.")
+        return redirect(url_for("feed"))
+    item = get_or_create_media(title, mtype)
+    db.session.add(Post(user_id=me.id, media_id=item.id, rating=rating,
+                        status=status, review=review))
+    db.session.commit()
+    return redirect(url_for("feed"))
+
+
+@app.route("/post/<int:post_id>/delete", methods=["POST"])
+@login_required
+def delete_post(post_id):
+    p = db.session.get(Post, post_id) or abort(404)
+    if p.user_id != current_user().id:
+        abort(403)
+    db.session.delete(p)
+    db.session.commit()
+    return redirect(request.referrer or url_for("feed"))
+
+
+@app.route("/post/<int:post_id>/like", methods=["POST"])
+@login_required
+def like(post_id):
+    me = current_user()
+    p = db.session.get(Post, post_id) or abort(404)
+    existing = Like.query.filter_by(user_id=me.id, post_id=p.id).first()
+    if existing:
+        db.session.delete(existing)
+        liked = False
+    else:
+        db.session.add(Like(user_id=me.id, post_id=p.id))
+        liked = True
+    db.session.commit()
+    return jsonify(liked=liked, count=Like.query.filter_by(post_id=p.id).count())
+
+
+# ---------- profiles & follows ----------
+@app.route("/user/<username>")
+@login_required
+def profile(username):
+    me = current_user()
+    u = User.query.filter(func.lower(User.username) == username.lower()).first() or abort(404)
+    posts = Post.query.filter_by(user_id=u.id).order_by(Post.created.desc()).all()
+    is_following = bool(Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first())
+    match, shared = (None, 0)
+    if u.id != me.id:
+        match, shared = taste_match(me.id, u.id)
+    shelves = {s: [] for s in STATUSES}
+    seen = set()
+    for p in posts:  # newest first, so first hit per title is the current status
+        if p.media_id not in seen:
+            seen.add(p.media_id)
+            shelves[p.status].append(p.media)
+    return render_template(
+        "profile.html", u=u, posts=posts, is_following=is_following,
+        followers=Follow.query.filter_by(followed_id=u.id).count(),
+        following=Follow.query.filter_by(follower_id=u.id).count(),
+        match=match, shared=shared, shelves=shelves)
+
+
+@app.route("/user/<username>/follow", methods=["POST"])
+@login_required
+def follow(username):
+    me = current_user()
+    u = User.query.filter_by(username=username).first() or abort(404)
+    if u.id != me.id and not Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first():
+        db.session.add(Follow(follower_id=me.id, followed_id=u.id))
+        db.session.commit()
+    return redirect(url_for("profile", username=u.username))
+
+
+@app.route("/user/<username>/unfollow", methods=["POST"])
+@login_required
+def unfollow(username):
+    me = current_user()
+    u = User.query.filter_by(username=username).first() or abort(404)
+    f = Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first()
+    if f:
+        db.session.delete(f)
+        db.session.commit()
+    return redirect(url_for("profile", username=u.username))
+
+
+@app.route("/people")
+@login_required
+def people():
+    me = current_user()
+    following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
+    users = User.query.filter(User.id != me.id).order_by(User.username).all()
+    return render_template("people.html", users=users, following=following)
+
+
+# ---------- media pages & trending ----------
+@app.route("/media/<int:media_id>")
+@login_required
+def media(media_id):
+    item = db.session.get(MediaItem, media_id) or abort(404)
+    posts = Post.query.filter_by(media_id=item.id).order_by(Post.created.desc()).all()
+    avg = db.session.query(func.avg(Post.rating)).filter_by(media_id=item.id).scalar()
+    return render_template("media.html", item=item, posts=posts,
+                           avg=round(avg, 2) if avg else None)
+
+
+@app.route("/trending")
+@login_required
+def trending():
+    ftype = request.args.get("type", "")
+    since = datetime.utcnow() - timedelta(days=7)
+    q = (db.session.query(Post, func.count(Like.id).label("n"))
+         .join(Like, Like.post_id == Post.id).filter(Like.created >= since))
+    if ftype in TYPES:
+        q = q.join(MediaItem, Post.media_id == MediaItem.id).filter(MediaItem.type == ftype)
+    rows = q.group_by(Post.id).order_by(func.count(Like.id).desc()).limit(20).all()
+    return render_template("trending.html", posts=[r[0] for r in rows], ftype=ftype)
+
+
+with app.app_context():
+    db.create_all()
+
+if __name__ == "__main__":
+    app.run(debug=True)
