@@ -1,6 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>People</h2>
+{% if suggestions %}
+<h2>Suggested for you</h2>
+{% for s in suggestions %}
+<div class="card row">
+  <div>
+    <a href="{{ url_for('profile', username=s.user.username) }}"><b>@{{ s.user.username }}</b></a>
+    <span class="muted">· {{ s.shared }} title{{ "s" if s.shared != 1 }} in common · {{ s.match }}% match</span>
+    <div class="muted">{{ s.titles|join(", ") }}{% if s.shared > s.titles|length %} …{% endif %}</div>
+  </div>
+  <form method="post" action="{{ url_for('follow', username=s.user.username) }}" class="inline">
+    <button>Follow</button>
+  </form>
+</div>
+{% endfor %}
+{% endif %}
+<h2>Everyone</h2>
 {% for u in users %}
 <div class="card row">
   <a href="{{ url_for('profile', username=u.username) }}"><b>@{{ u.username }}</b></a>

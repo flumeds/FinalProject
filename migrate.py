@@ -23,8 +23,9 @@ media_map = {}
 post_map = {}
 
 with engine.begin() as conn:
+    with engine.begin() as conn:
 
-    # Check for conflicting usernames before importing
+    # Transfer users or reuse existing accounts
     for row in local.execute('SELECT * FROM "user"'):
         existing = conn.execute(text("""
             SELECT id FROM "user"
@@ -32,19 +33,31 @@ with engine.begin() as conn:
         """), {"username": row["username"]}).first()
 
         if existing:
-            raise ValueError(
-                f"Username already exists: {row['username']}"
-            )
+            while True:
+                answer = input(
+                    f"Merge account {row['username']}? (yes/no): "
+                ).strip().lower()
 
-    # Transfer users
-    for row in local.execute('SELECT * FROM "user"'):
-        new_id = conn.execute(text("""
-            INSERT INTO "user" (username, password_hash)
-            VALUES (:username, :password_hash)
-            RETURNING id
-        """), dict(row)).scalar_one()
+                if answer == "yes":
+                    break
 
-        user_map[row["id"]] = new_id
+                if answer == "no":
+                    raise ValueError("Migration cancelled.")
+
+                print("Please type yes or no.")
+
+            user_map[row["id"]] = existing[0]
+            print(f"Reusing account: {row['username']}")
+
+        else:
+            new_id = conn.execute(text("""
+                INSERT INTO "user" (username, password_hash)
+                VALUES (:username, :password_hash)
+                RETURNING id
+            """), dict(row)).scalar_one()
+
+            user_map[row["id"]] = new_id
+            print(f"Imported account: {row['username']}")
 
     print("Users transferred.")
 

@@ -126,6 +126,37 @@ def taste_match(a_id, b_id):
     avg_diff = sum(abs(ra[m] - rb[m]) for m in shared) / len(shared)
     return round((1 - avg_diff / 4) * 100), len(shared)
 
+def recommend_users(me_id, exclude_ids, limit=5):
+    """Suggest users who've logged the same titles as me.
+    Ranked by number of shared titles, then by how closely we rate them."""
+    latest = {}  # user_id -> {media_id: rating}, later posts overwrite earlier
+    for p in Post.query.order_by(Post.created):
+        latest.setdefault(p.user_id, {})[p.media_id] = p.rating
+    mine = latest.get(me_id, {})
+    if not mine:
+        return []
+    out = []
+    for uid, theirs in latest.items():
+        if uid == me_id or uid in exclude_ids:
+            continue
+        shared = set(mine) & set(theirs)
+        if not shared:
+            continue
+        avg_diff = sum(abs(mine[m] - theirs[m]) for m in shared) / len(shared)
+        out.append({
+            "user_id": uid,
+            "shared": len(shared),
+            "match": round((1 - avg_diff / 4) * 100),
+            "media_ids": list(shared),
+        })
+    out.sort(key=lambda r: (-r["shared"], -r["match"]))
+    out = out[:limit]
+    users = {u.id: u for u in User.query.filter(User.id.in_([r["user_id"] for r in out]))}
+    media = {m.id: m for m in MediaItem.query.filter(
+        MediaItem.id.in_({m for r in out for m in r["media_ids"][:3]}))}
+    return [{"user": users[r["user_id"]], "shared": r["shared"], "match": r["match"],
+             "titles": [media[m].title for m in r["media_ids"][:3]]}
+            for r in out]
 
 # ---------- auth ----------
 @app.route("/register", methods=["GET", "POST"])
@@ -309,8 +340,9 @@ def people():
     me = current_user()
     following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
     users = User.query.filter(User.id != me.id).order_by(User.username).all()
-    return render_template("people.html", users=users, following=following)
-
+    suggestions = recommend_users(me.id, following | {me.id})
+    return render_template("people.html", users=users, following=following,
+    suggestions=suggestions)
 
 # ---------- media pages & trending ----------
 @app.route("/media/<int:media_id>")
