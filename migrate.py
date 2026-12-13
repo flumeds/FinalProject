@@ -1,20 +1,31 @@
 import sqlite3
-import os
+from datetime import datetime
 from sqlalchemy import create_engine, text
 from getpass import getpass
 
 # Connect to local SQLite database
-local = sqlite3.connect("instance/media.db")
+local = sqlite3.connect(
+    "file:instance/media.db?mode=ro",
+    uri=True
+)
 local.row_factory = sqlite3.Row
 
 # Connect to Neon PostgreSQL
 url = getpass("Enter Neon DATABASE_URL: ").strip()
+url = url.removeprefix("DATABASE_URL=").strip().strip("\"'")
 
-# Use Psycopg 3 explicitly
+# Use Psycopg 3
 if url.startswith("postgres://"):
-    url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    url = url.replace(
+        "postgres://", "postgresql+psycopg://", 1
+    )
 elif url.startswith("postgresql://"):
-    url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    url = url.replace(
+        "postgresql://", "postgresql+psycopg://", 1
+    )
+
+if not url.startswith("postgresql+psycopg://"):
+    raise ValueError("Invalid database URL.")
 
 engine = create_engine(url)
 
@@ -23,14 +34,16 @@ media_map = {}
 post_map = {}
 
 with engine.begin() as conn:
-    with engine.begin() as conn:
 
     # Transfer users or reuse existing accounts
     for row in local.execute('SELECT * FROM "user"'):
+
         existing = conn.execute(text("""
             SELECT id FROM "user"
             WHERE LOWER(username) = LOWER(:username)
-        """), {"username": row["username"]}).first()
+        """), {
+            "username": row["username"]
+        }).first()
 
         if existing:
             while True:
@@ -63,6 +76,7 @@ with engine.begin() as conn:
 
     # Transfer media items
     for row in local.execute("SELECT * FROM media_item"):
+
         new_id = conn.execute(text("""
             INSERT INTO media_item (title, title_key, type)
             VALUES (:title, :title_key, :type)
@@ -77,9 +91,16 @@ with engine.begin() as conn:
 
     # Transfer posts
     for row in local.execute("SELECT * FROM post"):
+
         data = dict(row)
+
         data["user_id"] = user_map[row["user_id"]]
         data["media_id"] = media_map[row["media_id"]]
+
+        if isinstance(data["created"], str):
+            data["created"] = datetime.fromisoformat(
+                data["created"]
+            )
 
         new_id = conn.execute(text("""
             INSERT INTO post
@@ -95,6 +116,7 @@ with engine.begin() as conn:
 
     # Transfer followers
     for row in local.execute("SELECT * FROM follow"):
+
         conn.execute(text("""
             INSERT INTO follow (follower_id, followed_id)
             VALUES (:follower_id, :followed_id)
@@ -108,6 +130,12 @@ with engine.begin() as conn:
 
     # Transfer likes
     for row in local.execute('SELECT * FROM "like"'):
+
+        created = row["created"]
+
+        if isinstance(created, str):
+            created = datetime.fromisoformat(created)
+
         conn.execute(text("""
             INSERT INTO "like" (user_id, post_id, created)
             VALUES (:user_id, :post_id, :created)
@@ -115,11 +143,12 @@ with engine.begin() as conn:
         """), {
             "user_id": user_map[row["user_id"]],
             "post_id": post_map[row["post_id"]],
-            "created": row["created"]
+            "created": created
         })
 
     print("Likes transferred.")
 
+# Close database connections
 local.close()
 engine.dispose()
 
