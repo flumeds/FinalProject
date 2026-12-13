@@ -1,3 +1,13 @@
+const postDialog = document.getElementById("post-dialog");
+if (postDialog) {
+  document.getElementById("open-post").addEventListener("click", () => {
+    postDialog.showModal();
+    postDialog.querySelector("input[name=title]").focus();
+  });
+  document.getElementById("close-post").addEventListener("click", () => postDialog.close());
+  postDialog.addEventListener("click", (e) => { if (e.target === postDialog) postDialog.close(); });
+}
+
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest("button.like");
   if (!btn) return;

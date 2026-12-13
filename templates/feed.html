@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card">
-  <h2>What are you into?</h2>
+<div class="row feedhead">
+  <h2>Your feed</h2>
+  <button type="button" id="open-post">+ New post</button>
+</div>
+<dialog id="post-dialog" class="card">
+  <div class="row">
+    <h2>What are you into?</h2>
+    <button type="button" class="link" id="close-post" aria-label="Close">✕</button>
+  </div>
   <form method="post" action="{{ url_for('create_post') }}" class="postform">
     <select name="type">{% for t in TYPES %}<option>{{ t }}</option>{% endfor %}</select>
     <input name="title" placeholder="Title (e.g. Dune)" maxlength="200" required>
@@ -10,8 +17,7 @@
     <textarea name="review" maxlength="500" placeholder="Your take (optional)"></textarea>
     <button>Post</button>
   </form>
-</section>
-<h2>Your feed</h2>
+</dialog>
 {% include "_filter.html" %}
 {% for p in posts %}{% include "_post.html" %}
 {% else %}<p class="muted">Nothing yet. <a href="{{ url_for('people') }}">Follow some people</a> or post something.</p>{% endfor %}

@@ -29,4 +29,9 @@ button.like.on { background:#ffe3e8; color:#d6284a; }
 .shelves h3 { margin-top:0; }
 .match { font-size:1.1rem; }
 .row { display:flex; justify-content:space-between; align-items:center; }
+.feedhead h2 { margin:0; }
+.feedhead { margin-bottom:1rem; }
+dialog.card { width:min(560px, calc(100vw - 2rem)); margin:auto; box-shadow:0 10px 40px rgba(0,0,0,.2); }
+dialog.card::backdrop { background:rgba(0,0,0,.4); }
+dialog.card h2 { margin:0 0 .6rem; }
 @media (max-width:640px) { .postform, .shelves { grid-template-columns:1fr; } }
