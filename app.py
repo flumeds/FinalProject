@@ -373,25 +373,62 @@ def feed():
 @app.route("/post", methods=["POST"])
 @login_required
 def create_post():
+
     me = current_user()
+
     title = request.form.get("title", "").strip()
     mtype = request.form.get("type", "")
     status = request.form.get("status", "")
+
     try:
         rating = int(request.form.get("rating", ""))
     except ValueError:
         rating = 0
+
     if status != "finished":
-        rating = 0  # can only rate things you've finished
+        rating = 0
+
     review = request.form.get("review", "").strip()[:500]
-    if not title or len(title) > 200 or mtype not in TYPES or status not in STATUSES \
-        or (status == "finished" and not 1 <= rating <= 5):
+
+    if (
+        not title
+        or len(title) > 200
+        or mtype not in TYPES
+        or status not in STATUSES
+        or (status == "finished" and not 1 <= rating <= 5)
+    ):
         flash("Please fill in the title, type and status (rate it if you've finished).")
         return redirect(url_for("feed"))
+
+    # Get selected TMDB ID
+    tmdb_id = request.form.get("tmdb_id", type=int)
+
+    # Find or create the media item
     item = get_or_create_media(title, mtype)
-    db.session.add(Post(user_id=me.id, media_id=item.id, rating=rating,
-                        status=status, review=review))
+
+    # Save movie or TV show information
+    if tmdb_id and tmdb_id > 0 and mtype in ["movie", "show"]:
+        if item.tmdb_id is None:
+            if not save_tmdb_information(item, tmdb_id):
+                flash("Post saved, but movie details were unavailable.")
+        elif item.tmdb_id != tmdb_id:
+            db.session.rollback()
+            flash("A different movie with this title already exists.")
+            return redirect(url_for("feed"))
+
+    # Create the user's post
+    db.session.add(
+        Post(
+            user_id=me.id,
+            media_id=item.id,
+            rating=rating,
+            status=status,
+            review=review
+        )
+    )
+
     db.session.commit()
+
     return redirect(url_for("feed"))
 
 

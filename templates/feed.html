@@ -14,7 +14,12 @@
 
   <form method="post" action="{{ url_for('create_post') }}" class="postform">
 
-    <select name="type" required><option value="" selected disabled>Category</option>{% for t in TYPES %}<option>{{ t }}</option>{% endfor %}</select>
+    <select name="type" id="media-type" required>
+      <option value="" selected disabled>Category</option>
+      {% for t in TYPES %}
+        <option>{{ t }}</option>
+      {% endfor %}
+    </select>
 
     <input
       name="title"
@@ -24,6 +29,9 @@
       autocomplete="off"
       required
     >
+
+    <!-- Store selected TMDB ID -->
+    <input type="hidden" name="tmdb_id" id="tmdb-id">
 
     <!-- TMDB search results -->
     <div id="media-results" hidden></div>
