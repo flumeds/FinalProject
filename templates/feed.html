@@ -14,11 +14,7 @@
 
   <form method="post" action="{{ url_for('create_post') }}" class="postform">
 
-    <select name="type" id="media-type">
-      {% for t in TYPES %}
-        <option>{{ t }}</option>
-      {% endfor %}
-    </select>
+    <select name="type" required><option value="" selected disabled>Category</option>{% for t in TYPES %}<option>{{ t }}</option>{% endfor %}</select>
 
     <input
       name="title"

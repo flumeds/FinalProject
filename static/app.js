@@ -7,37 +7,90 @@ if (postDialog) {
   document.getElementById("close-post").addEventListener("click", () => postDialog.close());
   postDialog.addEventListener("click", (e) => { if (e.target === postDialog) postDialog.close(); });
 
-// Rating is required when finished, and unavailable otherwise.
+  // Rating is required when finished, and unavailable otherwise.
   const statusSel = postDialog.querySelector("select[name=status]");
   const ratingSel = postDialog.querySelector("select[name=rating]");
-  const syncRating = () => {
-    const finished = statusSel.value === "finished";
-    ratingSel.disabled = !finished;
-    ratingSel.required = finished;
-    if (!finished) ratingSel.selectedIndex = 0;
-  };
-  statusSel.addEventListener("change", syncRating);
-  syncRating();
- 
+  if (statusSel && ratingSel) {
+    const syncRating = () => {
+      const finished = statusSel.value === "finished";
+      ratingSel.disabled = !finished;
+      ratingSel.required = finished;
+      if (!finished) ratingSel.selectedIndex = 0;
+    };
+    statusSel.addEventListener("change", syncRating);
+    syncRating();
+  }
 }
 
+document.addEventListener("change", (e) => {
+  const editStatus = e.target.closest("select[data-edit-status]");
+  if (!editStatus) return;
+  const ratingSel = document.getElementById(editStatus.dataset.editStatus);
+  if (!ratingSel) return;
+  const finished = editStatus.value === "finished";
+  ratingSel.disabled = !finished;
+  ratingSel.required = finished;
+  if (!finished) ratingSel.selectedIndex = 0;
+});
+
 document.addEventListener("click", async (e) => {
-  const btn = e.target.closest("button.like");
-  if (!btn) return;
-  btn.disabled = true;
-  try {
-    const res = await fetch(`/post/${btn.dataset.id}/like`, { method: "POST" });
-    if (res.ok) {
-      const data = await res.json();
-      btn.classList.toggle("on", data.liked);
-      btn.querySelector("span").textContent = data.count;
+  const likeBtn = e.target.closest("button.like");
+  if (likeBtn) {
+    likeBtn.disabled = true;
+    try {
+      const res = await fetch(`/post/${likeBtn.dataset.id}/like`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        likeBtn.classList.toggle("on", data.liked);
+        likeBtn.querySelector("span").textContent = data.count;
+      }
+    } finally {
+      likeBtn.disabled = false;
     }
-  } finally {
-    btn.disabled = false;
+    return;
+  }
+
+  const toggleBtn = e.target.closest("[data-menu-toggle]");
+  if (toggleBtn) {
+    const menuId = toggleBtn.dataset.menuToggle;
+    const targetMenu = document.getElementById(menuId);
+    const willOpen = targetMenu && !targetMenu.classList.contains("open");
+    document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
+    document.querySelectorAll("[data-menu-toggle]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+    if (targetMenu && willOpen) {
+      targetMenu.classList.add("open");
+      toggleBtn.setAttribute("aria-expanded", "true");
+    }
+    return;
+  }
+
+  const editBtn = e.target.closest("[data-edit-toggle]");
+  if (editBtn) {
+    const form = document.getElementById(editBtn.dataset.editToggle);
+    if (form) {
+      form.hidden = !form.hidden;
+    }
+    document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
+    document.querySelectorAll("[data-menu-toggle]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+    return;
+  }
+
+  const cancelBtn = e.target.closest("[data-edit-cancel]");
+  if (cancelBtn) {
+    const form = document.getElementById(cancelBtn.dataset.editCancel);
+    if (form) {
+      form.hidden = true;
+    }
+    return;
+  }
+
+  if (!e.target.closest(".menu-wrap")) {
+    document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
+    document.querySelectorAll("[data-menu-toggle]").forEach((b) => b.setAttribute("aria-expanded", "false"));
   }
 });
 
-//Movie APi
+// Movie API
 // TMDB movie and TV show search
 const mediaType = document.getElementById("media-type");
 const mediaTitle = document.getElementById("media-title");

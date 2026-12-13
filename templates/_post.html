@@ -1,19 +1,53 @@
 <article class="card post">
-  <div class="meta">
-    <a href="{{ url_for('profile', username=p.user.username) }}"><b>@{{ p.user.username }}</b></a>
-    <span class="muted">{{ p.status }}</span>
-    <span class="muted">· {{ p.created.strftime("%b %d, %H:%M") }} UTC</span>
+  <div class="meta post-top">
+    <div>
+      <a href="{{ url_for('profile', username=p.user.username) }}"><b>@{{ p.user.username }}</b></a>
+      <span class="muted">{{ p.status }}</span>
+      <span class="muted">· {{ p.created.strftime("%b %d, %H:%M") }} UTC</span>
+    </div>
+    {% if me and p.user_id == me.id %}
+      <div class="menu-wrap">
+        <button type="button" class="dots-btn" aria-label="Post options" aria-expanded="false" data-menu-toggle="post-menu-{{ p.id }}">&#8943;</button>
+        <div class="menu" id="post-menu-{{ p.id }}">
+          <button type="button" class="menu-item" data-edit-toggle="post-edit-{{ p.id }}">Edit</button>
+          <form method="post" action="{{ url_for('delete_post', post_id=p.id) }}">
+            <button type="submit" class="menu-item danger">Delete</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
   </div>
   <h3><span class="tag">{{ p.media.type }}</span>
     <a href="{{ url_for('media', media_id=p.media.id) }}">{{ p.media.title }}</a>
     {% if p.rating %}<span class="stars">{{ "★" * p.rating }}{{ "☆" * (5 - p.rating) }}</span>{% endif %}</h3>
   {% if p.review %}<p>{{ p.review }}</p>{% endif %}
+
+  {% if me and p.user_id == me.id %}
+    <form method="post" action="{{ url_for('edit_post', post_id=p.id) }}" class="edit-form" id="post-edit-{{ p.id }}" hidden>
+      <div class="edit-row">
+        <select name="status" data-edit-status="post-rating-{{ p.id }}">
+          {% for s in STATUSES %}
+            <option value="{{ s }}" {% if p.status == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        <select name="rating" id="post-rating-{{ p.id }}" {% if p.status != "finished" %}disabled{% endif %} title="You can rate it once you've finished">
+          <option value="" {% if not p.rating %}selected{% endif %} disabled>Rating (when finished)</option>
+          {% for r in [5,4,3,2,1] %}
+            <option value="{{ r }}" {% if p.rating == r %}selected{% endif %}>{{ "★" * r }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <textarea name="review" maxlength="500" placeholder="Your take (optional)">{{ p.review or "" }}</textarea>
+      <div class="edit-actions">
+        <button type="submit">Save</button>
+        <button type="button" class="link" data-edit-cancel="post-edit-{{ p.id }}">Cancel</button>
+      </div>
+    </form>
+  {% endif %}
+
   <div class="actions">
     <button class="like {{ 'on' if p.id in liked_ids }}" data-id="{{ p.id }}">♥ <span>{{ p.likes|length }}</span></button>
     <span class="muted">{{ p.replies|length }} {{ "reply" if p.replies|length == 1 else "replies" }}</span>
-    {% if me and p.user_id == me.id %}
-      <form method="post" action="{{ url_for('delete_post', post_id=p.id) }}" class="inline"><button class="link">Delete</button></form>
-    {% endif %}
   </div>
 
   <div class="replies">

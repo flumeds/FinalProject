@@ -38,9 +38,19 @@ class User(db.Model):
 class MediaItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
-    title_key = db.Column(db.String(200), nullable=False)  # lowercase, for matching
+    title_key = db.Column(db.String(200), nullable=False)
     type = db.Column(db.String(10), nullable=False)
-    __table_args__ = (db.UniqueConstraint("title_key", "type"),)
+
+    # TMDB information
+    tmdb_id = db.Column(db.Integer, nullable=True)
+    poster = db.Column(db.String(500), nullable=True)
+    description = db.Column(db.Text, nullable=True)
+    release_date = db.Column(db.String(20), nullable=True)
+    tmdb_rating = db.Column(db.Float, nullable=True)
+
+    __table_args__ = (
+        db.UniqueConstraint("title_key", "type"),
+    )
 
 
 class Reply(db.Model):
@@ -119,6 +129,64 @@ def get_or_create_media(title, mtype):
         db.session.flush()
     return item
 
+def save_tmdb_information(item, tmdb_id):
+
+    if item.type not in ["movie", "show"]:
+        return False
+
+    if not TMDB_API_TOKEN:
+        return False
+
+    endpoint = "movie" if item.type == "movie" else "tv"
+
+    headers = {
+        "Authorization": f"Bearer {TMDB_API_TOKEN}",
+        "accept": "application/json"
+    }
+
+    try:
+        response = requests.get(
+            f"{TMDB_BASE_URL}/{endpoint}/{tmdb_id}",
+            headers=headers,
+            params={"language": "en-US"},
+            timeout=10
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+        # Verify that the selected title matches
+        official_title = data.get("title") or data.get("name")
+
+        if not official_title or (
+            " ".join(official_title.split()).lower()
+            != item.title_key
+        ):
+            return False
+
+        # Save movie information
+        item.tmdb_id = data["id"]
+        item.description = data.get("overview", "")
+        item.release_date = (
+            data.get("release_date")
+            or data.get("first_air_date")
+            or ""
+        )
+        item.tmdb_rating = data.get("vote_average")
+
+        poster_path = data.get("poster_path")
+
+        item.poster = (
+            TMDB_IMAGE_URL + poster_path
+            if poster_path else None
+        )
+
+        return True
+
+    except requests.RequestException:
+        app.logger.exception("Unable to retrieve TMDB details")
+        return False
+
 
 def taste_match(a_id, b_id):
     """Return (percent, shared_count) comparing latest rating per title."""
@@ -142,6 +210,7 @@ def taste_match(a_id, b_id):
     avg_diff = sum(abs(ra[m] - rb[m]) for m in shared) / len(shared)
 
     return round((1 - avg_diff / 4) * 100), len(shared)
+
 
 def recommend_users(me_id, exclude_ids, limit=5):
     """Suggest users who've logged the same titles as me.
@@ -175,6 +244,7 @@ def recommend_users(me_id, exclude_ids, limit=5):
     return [{"user": users[r["user_id"]], "shared": r["shared"], "match": r["match"],
              "titles": [media[m].title for m in r["media_ids"][:3]]}
             for r in out]
+
 
 # ---------- auth ----------
 @app.route("/register", methods=["GET", "POST"])
@@ -214,6 +284,7 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
 
 # ---------- TMDB API ----------
 @app.route("/api/search")
@@ -284,6 +355,7 @@ def search_media():
             "error": "Unable to retrieve media from TMDB."
         }), 502
 
+
 # ---------- feed & posting ----------
 @app.route("/")
 @login_required
@@ -309,8 +381,8 @@ def create_post():
         rating = int(request.form.get("rating", ""))
     except ValueError:
         rating = 0
-        if status != "finished":
-            rating = 0  # can only rate things you've finished
+    if status != "finished":
+        rating = 0  # can only rate things you've finished
     review = request.form.get("review", "").strip()[:500]
     if not title or len(title) > 200 or mtype not in TYPES or status not in STATUSES \
         or (status == "finished" and not 1 <= rating <= 5):
@@ -321,6 +393,30 @@ def create_post():
                         status=status, review=review))
     db.session.commit()
     return redirect(url_for("feed"))
+
+
+@app.route("/post/<int:post_id>/edit", methods=["POST"])
+@login_required
+def edit_post(post_id):
+    p = db.session.get(Post, post_id) or abort(404)
+    if p.user_id != current_user().id:
+        abort(403)
+    status = request.form.get("status", "").strip()
+    try:
+        rating = int(request.form.get("rating", ""))
+    except ValueError:
+        rating = 0
+    if status != "finished":
+        rating = 0
+    review = request.form.get("review", "").strip()[:500]
+    if status not in STATUSES or (status == "finished" and not 1 <= rating <= 5):
+        flash("Please choose a valid status (and a 1-5 rating if finished).")
+        return redirect(request.referrer or url_for("feed"))
+    p.status = status
+    p.rating = rating
+    p.review = review
+    db.session.commit()
+    return redirect(request.referrer or url_for("feed"))
 
 
 @app.route("/post/<int:post_id>/delete", methods=["POST"])
