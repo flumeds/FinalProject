@@ -35,6 +35,15 @@ class MediaItem(db.Model):
     __table_args__ = (db.UniqueConstraint("title_key", "type"),)
 
 
+class Reply(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=False)
+    body = db.Column(db.String(400), nullable=False)
+    created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    user = db.relationship("User")
+
+
 class Post(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
@@ -46,6 +55,11 @@ class Post(db.Model):
     user = db.relationship("User")
     media = db.relationship("MediaItem")
     likes = db.relationship("Like", cascade="all, delete-orphan")
+    replies = db.relationship(
+        "Reply",
+        order_by="Reply.created.asc()",
+        cascade="all, delete-orphan",
+    )
 
 
 class Follow(db.Model):
@@ -215,6 +229,31 @@ def like(post_id):
         liked = True
     db.session.commit()
     return jsonify(liked=liked, count=Like.query.filter_by(post_id=p.id).count())
+
+
+@app.route("/post/<int:post_id>/reply", methods=["POST"])
+@login_required
+def create_reply(post_id):
+    me = current_user()
+    post = db.session.get(Post, post_id) or abort(404)
+    body = " ".join(request.form.get("body", "").split())[:400]
+    if not body:
+        flash("Reply cannot be empty.")
+        return redirect(request.referrer or url_for("feed"))
+    db.session.add(Reply(user_id=me.id, post_id=post.id, body=body))
+    db.session.commit()
+    return redirect(request.referrer or url_for("feed"))
+
+
+@app.route("/reply/<int:reply_id>/delete", methods=["POST"])
+@login_required
+def delete_reply(reply_id):
+    reply = db.session.get(Reply, reply_id) or abort(404)
+    if reply.user_id != current_user().id:
+        abort(403)
+    db.session.delete(reply)
+    db.session.commit()
+    return redirect(request.referrer or url_for("feed"))
 
 
 # ---------- profiles & follows ----------

@@ -10,8 +10,31 @@
   {% if p.review %}<p>{{ p.review }}</p>{% endif %}
   <div class="actions">
     <button class="like {{ 'on' if p.id in liked_ids }}" data-id="{{ p.id }}">♥ <span>{{ p.likes|length }}</span></button>
+    <span class="muted">{{ p.replies|length }} {{ "reply" if p.replies|length == 1 else "replies" }}</span>
     {% if me and p.user_id == me.id %}
       <form method="post" action="{{ url_for('delete_post', post_id=p.id) }}" class="inline"><button class="link">Delete</button></form>
+    {% endif %}
+  </div>
+
+  <div class="replies">
+    {% for r in p.replies %}
+      <div class="reply">
+        <div class="reply-head">
+          <a href="{{ url_for('profile', username=r.user.username) }}"><b>@{{ r.user.username }}</b></a>
+          <span class="muted">· {{ r.created.strftime("%b %d, %H:%M") }} UTC</span>
+          {% if me and r.user_id == me.id %}
+            <form method="post" action="{{ url_for('delete_reply', reply_id=r.id) }}" class="inline"><button class="link">Delete</button></form>
+          {% endif %}
+        </div>
+        <p class="reply-body">{{ r.body }}</p>
+      </div>
+    {% endfor %}
+
+    {% if me %}
+      <form class="reply-form" method="post" action="{{ url_for('create_reply', post_id=p.id) }}">
+        <input name="body" maxlength="400" placeholder="Write a reply..." required>
+        <button>Reply</button>
+      </form>
     {% endif %}
   </div>
 </article>

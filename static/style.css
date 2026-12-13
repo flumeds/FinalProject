@@ -29,9 +29,11 @@ button.like.on { background:#ffe3e8; color:#d6284a; }
 .shelves h3 { margin-top:0; }
 .match { font-size:1.1rem; }
 .row { display:flex; justify-content:space-between; align-items:center; }
-.feedhead h2 { margin:0; }
-.feedhead { margin-bottom:1rem; }
-dialog.card { width:min(560px, calc(100vw - 2rem)); margin:auto; box-shadow:0 10px 40px rgba(0,0,0,.2); }
-dialog.card::backdrop { background:rgba(0,0,0,.4); }
-dialog.card h2 { margin:0 0 .6rem; }
+.replies { margin-top:.8rem; padding-top:.7rem; border-top:1px solid var(--line); }
+.reply { padding:.4rem 0; border-bottom:1px solid var(--line); }
+.reply:last-of-type { border-bottom:0; }
+.reply-head { display:flex; gap:.5rem; align-items:center; font-size:.9rem; }
+.reply-body { margin:.25rem 0 0; }
+.reply-form { display:flex; gap:.5rem; margin-top:.6rem; }
+.reply-form input { flex:1; }
 @media (max-width:640px) { .postform, .shelves { grid-template-columns:1fr; } }
