@@ -533,6 +533,7 @@ if (notifBadge) {
 
     // Check for new activity every 15 seconds
     setInterval(refreshNotifBadge, 5000);
+}
 
     // ---------- Create a post without reloading the page ----------
 
@@ -660,7 +661,6 @@ if (notifList) {
 
     // Check for new notifications every 5 seconds
     setInterval(refreshNotifList, 5000);
-}
 }
 
 // Light and dark mode
