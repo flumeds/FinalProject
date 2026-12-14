@@ -358,8 +358,8 @@ def search_media():
 
 # ---------- feed & posting ----------
 # ---------- feed & posting ----------
-@app.route("/")
 @app.route("/api/feed")
+@app.route("/")
 @login_required
 def feed():
     me = current_user()
