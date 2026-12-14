@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Edit profile</h2>
+  <form method="post" enctype="multipart/form-data">
+    <label>Profile picture <span class="muted">(PNG, JPEG, GIF or WebP, max 1 MB)</span>
+      <input type="file" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp">
+    </label>
+    {% if prof and prof.avatar %}
+      <label><input type="checkbox" name="remove_avatar" style="width:auto"> Remove current picture</label>
+    {% endif %}
+    <label>Bio <span class="muted">(max 300 characters)</span>
+      <textarea name="bio" maxlength="300" rows="3">{{ prof.bio if prof else "" }}</textarea>
+    </label>
+    <h3>Favorites <span class="muted">(up to {{ FAV_SLOTS }} per category)</span></h3>
+    {% for t in TYPES %}
+      <fieldset class="favset"><legend>{{ t }}s</legend>
+        {% for i in range(FAV_SLOTS) %}
+          <input name="fav_{{ t }}_{{ i }}" maxlength="200" placeholder="Favorite {{ t }} #{{ i + 1 }}"
+                 value="{{ favs[t][i].title if i < favs[t]|length else '' }}">
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+    <button>Save</button>
+    <a href="{{ url_for('profile', username=me.username) }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

@@ -1,7 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="card">
-  <h2>@{{ u.username }}</h2>
+div class="profilehead">
+    {% if prof and prof.avatar %}
+      <img class="avatar" src="{{ url_for('avatar', username=u.username) }}?v={{ prof.updated.timestamp()|int }}" alt="@{{ u.username }}">
+          {% else %}
+      <div class="avatar blank">{{ u.username[0]|upper }}</div>
+    {% endif %}
+    <div>
+      <h2>@{{ u.username }}</h2>
+      {% if prof and prof.bio %}<p class="bio">{{ prof.bio }}</p>{% endif %}
+    </div>
+  </div>
+  {% if u.id == me.id %}<p><a href="{{ url_for('edit_profile') }}">Edit profile</a></p>{% endif %}
+  
   <p class="muted">{{ followers }} followers · {{ following }} following · {{ posts|length }} posts</p>
   {% if u.id != me.id %}
     <form method="post" action="{{ url_for('unfollow' if is_following else 'follow', username=u.username) }}" class="inline">
@@ -15,6 +27,16 @@
     {% endif %}
   {% endif %}
 </section>
+{% if favs.values()|map('length')|sum %}
+<section class="card">
+  <h3>Favorites</h3>
+  {% for t in TYPES if favs[t] %}
+    <div><span class="tag">{{ t }}s</span>
+      {% for m in favs[t] %}<a href="{{ url_for('media', media_id=m.id) }}">{{ m.title }}</a>{{ ", " if not loop.last }}{% endfor %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
 <div class="shelves">
   {% for s in STATUSES %}
   <div class="card"><h3>{{ {"want to": "Want to", "in progress": "In progress", "finished": "Finished"}[s] }}</h3>

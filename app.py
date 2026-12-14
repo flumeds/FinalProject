@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import (Flask, render_template, request, redirect, url_for,
-                   session, flash, jsonify, abort)
+                   session, flash, jsonify, abort, Response)
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -18,6 +18,9 @@ TMDB_IMAGE_URL = "https://image.tmdb.org/t/p/w500"
 # RAWG Video Game API
 RAWG_API_KEY = os.environ.get("RAWG_API_KEY")
 RAWG_BASE_URL = "https://api.rawg.io/api"
+# RAW BOOK API  
+GOOGLE_BOOKS_API_KEY = os.environ.get("GOOGLE_BOOKS_API_KEY")
+GOOGLE_BOOKS_BASE_URL = "https://www.googleapis.com/books/v1"
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
@@ -25,11 +28,13 @@ db_url = os.environ.get("DATABASE_URL", "sqlite:///media.db")
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
+app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024  # reject huge uploads
 db = SQLAlchemy(app)
 
 TYPES = ["game", "book", "movie", "show"]
 STATUSES = ["want to", "in progress", "finished"]
-
+MAX_AVATAR = 1_000_000  # bytes
+FAV_SLOTS = 5           # favorites per category
 
 # ---------- models ----------
 class User(db.Model):
@@ -56,6 +61,12 @@ class MediaItem(db.Model):
     rawg_rating = db.Column(db.Float, nullable=True)
     platforms = db.Column(db.Text, nullable=True)
     genres = db.Column(db.Text, nullable=True)
+
+    # Google Books metadata
+    google_books_id = db.Column(db.String(100), nullable=True)
+    book_rating = db.Column(db.Float, nullable=True)
+    authors = db.Column(db.Text, nullable=True)
+    page_count = db.Column(db.Integer, nullable=True)
 
     __table_args__ = (
         db.UniqueConstraint("title_key", "type"),
@@ -122,6 +133,21 @@ class Notification(db.Model):
     actor = db.relationship("User", foreign_keys=[actor_id])
     post = db.relationship("Post", back_populates="notifications")
 
+class Profile(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
+    bio = db.Column(db.String(300), default="")
+    avatar = db.Column(db.LargeBinary)          # image bytes, None if not set
+    avatar_mime = db.Column(db.String(20))
+    updated = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class Favorite(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    media_id = db.Column(db.Integer, db.ForeignKey("media_item.id"), nullable=False)
+    position = db.Column(db.Integer, default=0)
+    media = db.relationship("MediaItem")
+    __table_args__ = (db.UniqueConstraint("user_id", "media_id"),)
 
 # ---------- helpers ----------
 def current_user():
@@ -284,6 +310,69 @@ def save_rawg_information(item, rawg_id):
         app.logger.warning("Unable to retrieve RAWG game details")
         return False
 
+# Save Google Books metadata
+def save_google_books_information(item, google_books_id):
+    if item.type != "book" or not GOOGLE_BOOKS_API_KEY:
+        return False
+
+    try:
+        response = requests.get(
+            f"{GOOGLE_BOOKS_BASE_URL}/volumes/{google_books_id}",
+            params={"key": GOOGLE_BOOKS_API_KEY},
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        book = response.json()
+        info = book.get("volumeInfo", {})
+
+        # Verify that the selected book matches the title
+        title = info.get("title", "").strip()
+
+        if title.lower() != item.title_key:
+            return False
+
+        # Retrieve the book cover
+        poster = (info.get("imageLinks") or {}).get("thumbnail")
+
+        if poster:
+            poster = poster.replace("http://", "https://", 1)
+
+        # Save book metadata
+        item.google_books_id = google_books_id
+        item.poster = poster
+        item.description = info.get("description", "")
+        item.release_date = info.get("publishedDate", "")
+        item.book_rating = info.get("averageRating")
+        item.authors = ", ".join(info.get("authors") or [])
+        item.page_count = info.get("pageCount")
+
+        return True
+
+    except requests.RequestException:
+        app.logger.warning("Unable to retrieve Google Books metadata.")
+        return False
+
+def sniff_image(data):
+    """Return a mime type if data is a PNG/JPEG/GIF/WebP, else None (SVG is not allowed)."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def favorites_for(uid):
+    """{type: [MediaItem, ...]} in the user's chosen order."""
+    out = {t: [] for t in TYPES}
+    for f in Favorite.query.filter_by(user_id=uid).order_by(Favorite.position):
+        out[f.media.type].append(f.media)
+    return out
 
 def taste_match(a_id, b_id):
     """Return (percent, shared_count) comparing latest rating per title."""
@@ -506,6 +595,61 @@ def search_games():
             "error": "Unable to retrieve games from RAWG."
         }), 502
 
+# Google Books search
+@app.route("/api/books/search")
+@login_required
+def search_books():
+    query = request.args.get("q", "").strip()
+
+    if not query:
+        return jsonify([])
+
+    if not GOOGLE_BOOKS_API_KEY:
+        return jsonify({"error": "Google Books API key missing"}), 500
+
+    try:
+        response = requests.get(
+            f"{GOOGLE_BOOKS_BASE_URL}/volumes",
+            params={
+                "q": query,
+                "key": GOOGLE_BOOKS_API_KEY,
+                "maxResults": 10,
+                "printType": "books"
+            },
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        results = []
+
+        for book in response.json().get("items", []):
+            info = book.get("volumeInfo", {})
+
+            poster = (info.get("imageLinks") or {}).get("thumbnail")
+
+            if poster:
+                poster = poster.replace("http://", "https://", 1)
+
+            results.append({
+                "id": book["id"],
+                "title": info.get("title", "Unknown title"),
+                "authors": ", ".join(info.get("authors") or []),
+                "poster": poster,
+                "description": info.get("description", ""),
+                "release_date": info.get("publishedDate", ""),
+                "rating": info.get("averageRating"),
+                "page_count": info.get("pageCount"),
+                "type": "book"
+            })
+
+        return jsonify(results)
+
+    except requests.RequestException:
+        return jsonify({
+            "error": "Unable to retrieve books from Google Books."
+        }), 502
+
 # ---------- feed & posting ----------
 # ---------- feed & posting ----------
 @app.route("/api/feed")
@@ -573,9 +717,10 @@ def create_post():
         flash("Please fill in the title, type and status (rate it if you've finished).")
         return redirect(url_for("feed"))
 
-    # Get selected TMDB ID
+    # Get selected API IDs
     tmdb_id = request.form.get("tmdb_id", type=int)
     rawg_id = request.form.get("rawg_id", type=int)
+    google_books_id = request.form.get("google_books_id", "").strip()
 
     # Find or create the media item
     item = get_or_create_media(title, mtype)
@@ -585,6 +730,7 @@ def create_post():
         if item.tmdb_id is None:
             if not save_tmdb_information(item, tmdb_id):
                 flash("Post saved, but movie details were unavailable.")
+
         elif item.tmdb_id != tmdb_id:
             db.session.rollback()
             flash("A different movie with this title already exists.")
@@ -596,10 +742,31 @@ def create_post():
             if not save_rawg_information(item, rawg_id):
                 flash("Post saved, but game details were unavailable.")
 
-    elif item.rawg_id != rawg_id:
-        db.session.rollback()
-        flash("A different game with this title already exists.")
-        return redirect(url_for("feed"))
+        elif item.rawg_id != rawg_id:
+            db.session.rollback()
+            flash("A different game with this title already exists.")
+            return redirect(url_for("feed"))
+
+    # Save Google Books information
+    if google_books_id and mtype == "book":
+
+        # Validate Google Books ID
+        if len(google_books_id) > 100 or not all(
+            c.isascii() and (c.isalnum() or c in "-_")
+            for c in google_books_id
+        ):
+            db.session.rollback()
+            flash("Invalid Google Books ID.")
+            return redirect(url_for("feed"))
+
+        if item.google_books_id is None:
+            if not save_google_books_information(item, google_books_id):
+                flash("Post saved, but book details were unavailable.")
+
+        elif item.google_books_id != google_books_id:
+            db.session.rollback()
+            flash("A different book with this title already exists.")
+            return redirect(url_for("feed"))
 
     # Create the user's post
     db.session.add(
@@ -720,7 +887,8 @@ def profile(username):
         "profile.html", u=u, posts=posts, is_following=is_following,
         followers=Follow.query.filter_by(followed_id=u.id).count(),
         following=Follow.query.filter_by(follower_id=u.id).count(),
-        match=match, shared=shared, shelves=shelves)
+        match=match, shared=shared, shelves=shelves,
+        prof=db.session.get(Profile, u.id), favs=favorites_for(u.id))
 
 
 def _safe_next_url(fallback):
@@ -729,6 +897,67 @@ def _safe_next_url(fallback):
         return target
     return fallback
 
+@app.route("/avatar/<username>")
+@login_required
+def avatar(username):
+    u = User.query.filter(func.lower(User.username) == username.lower()).first() or abort(404)
+    prof = db.session.get(Profile, u.id)
+    if not prof or not prof.avatar:
+        abort(404)
+    resp = Response(prof.avatar, mimetype=prof.avatar_mime)
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@app.route("/settings/profile", methods=["GET", "POST"])
+@login_required
+def edit_profile():
+    me = current_user()
+    prof = db.session.get(Profile, me.id)
+    if request.method == "POST":
+        # validate the picture first so a bad upload doesn't half-save anything
+        new_avatar = None
+        f = request.files.get("avatar")
+        if f and f.filename and not request.form.get("remove_avatar"):
+            data = f.read(MAX_AVATAR + 1)
+            if len(data) > MAX_AVATAR:
+                flash("Picture is too big (max 1 MB).")
+                return redirect(url_for("edit_profile"))
+            mime = sniff_image(data)
+            if not mime:
+                flash("Picture must be a PNG, JPEG, GIF or WebP image.")
+                return redirect(url_for("edit_profile"))
+            new_avatar = (data, mime)
+        if not prof:
+            prof = Profile(user_id=me.id)
+            db.session.add(prof)
+        prof.bio = request.form.get("bio", "").strip()[:300]
+        if request.form.get("remove_avatar"):
+            prof.avatar, prof.avatar_mime = None, None
+        elif new_avatar:
+            prof.avatar, prof.avatar_mime = new_avatar
+        prof.updated = datetime.utcnow()
+        # favorites: replace the whole set
+        Favorite.query.filter_by(user_id=me.id).delete()
+        seen = set()
+        for t in TYPES:
+            pos = 0
+            for i in range(FAV_SLOTS):
+                title = " ".join(request.form.get(f"fav_{t}_{i}", "").split())[:200]
+                if not title:
+                    continue
+                item = get_or_create_media(title, t)
+                if item.id in seen:
+                    continue
+                seen.add(item.id)
+                db.session.add(Favorite(user_id=me.id, media_id=item.id, position=pos))
+                pos += 1
+        db.session.commit()
+        flash("Profile saved.")
+        return redirect(url_for("profile", username=me.username))
+    return render_template("edit_profile.html", prof=prof, favs=favorites_for(me.id),
+                           FAV_SLOTS=FAV_SLOTS)
 
 @app.route("/user/<username>/follow", methods=["POST"])
 @login_required
