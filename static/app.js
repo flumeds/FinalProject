@@ -123,7 +123,7 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId)
            mediaType.value === "show" ||
            mediaType.value === "game";
 }
-  }
+  
 
   // Reset search when media type changes
   mediaType.addEventListener("change", () => {
@@ -134,10 +134,11 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId)
     mediaTitle.value = "";
 
     mediaTitle.placeholder = supportsSearch()
-      ? "Search for a video game..."
-      : supportsSearch()
-        ? "Search for a movie or TV show..."
-        : "Enter title...";
+      mediaTitle.placeholder = mediaType.value === "game"
+        ? "Search for a video game..."
+        : supportsSearch()
+            ? "Search for a movie or TV show..."
+            : "Enter title...";
   });
 
   // Search while the user types
@@ -286,6 +287,7 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId)
 
     mediaPreview.appendChild(info);
   }
+}
 
 
 // Expand and collapse additional replies
