@@ -741,3 +741,29 @@ body.has-sidebar {
     border-top: none;
   }
 }
+
+/* Navigation icon alignment */
+.nav-sidebar a:not(.brand),
+.nav-sidebar form button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Navigation icon size */
+.nav-sidebar svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+
+/* Notification badge alignment */
+.nav-sidebar .badge {
+  margin-left: auto;
+}
+
+/* Icon hover effect */
+.nav-sidebar a:not(.brand):hover svg {
+  color: var(--accent);
+}

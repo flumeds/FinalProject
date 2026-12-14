@@ -495,6 +495,13 @@ if (liveFeed) {
         }
     }
 
+        // Let other code (like creating a post) refresh the feed right away
+    window.refreshFeed = async () => {
+        while (updatingFeed) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        await updateFeed();
+    };
     // Check for updates every 5 seconds
     setInterval(updateFeed, 5000);
 }

@@ -6,7 +6,7 @@ from functools import wraps
 import re
 import html
 from flask import (Flask, render_template, request, redirect, url_for,
-                   session, flash, jsonify, abort, Response, g)
+                   session, flash, jsonify, abort, Response, g, get_flashed_messages)
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -706,6 +706,14 @@ def feed():
 def create_post():
 
     me = current_user()
+    ajax = request.headers.get("X-Requested-With") == "fetch"
+
+    def finish(ok=True):
+        """AJAX: reply with JSON. Normal form: redirect back to the feed."""
+        if ajax:
+            message = " ".join(get_flashed_messages())
+            return jsonify(ok=ok, message=message), (200 if ok else 400)
+        return redirect(url_for("feed"))
 
     title = request.form.get("title", "").strip()
     mtype = request.form.get("type", "")
@@ -729,7 +737,7 @@ def create_post():
         or (status == "finished" and not 1 <= rating <= 5)
     ):
         flash("Please fill in the title, type and status (rate it if you've finished).")
-        return redirect(url_for("feed"))
+        return finish(ok=False)
 
     # Get selected API IDs
     tmdb_id = request.form.get("tmdb_id", type=int)
@@ -748,7 +756,7 @@ def create_post():
         elif item.tmdb_id != tmdb_id:
             db.session.rollback()
             flash("A different movie with this title already exists.")
-            return redirect(url_for("feed"))
+            return finish(ok=False)
 
     # Save video game information
     if rawg_id and rawg_id > 0 and mtype == "game":
@@ -759,7 +767,7 @@ def create_post():
         elif item.rawg_id != rawg_id:
             db.session.rollback()
             flash("A different game with this title already exists.")
-            return redirect(url_for("feed"))
+            return finish(ok=False)
 
     # Save Google Books information
     if google_books_id and mtype == "book":
@@ -771,7 +779,7 @@ def create_post():
         ):
             db.session.rollback()
             flash("Invalid Google Books ID.")
-            return redirect(url_for("feed"))
+            return finish(ok=False)
 
         if item.google_books_id is None:
             if not save_google_books_information(item, google_books_id):
@@ -780,7 +788,7 @@ def create_post():
         elif item.google_books_id != google_books_id:
             db.session.rollback()
             flash("A different book with this title already exists.")
-            return redirect(url_for("feed"))
+            return finish(ok=False)
 
     # Create the user's post
     db.session.add(
@@ -795,7 +803,7 @@ def create_post():
 
     db.session.commit()
 
-    return redirect(url_for("feed"))
+    return finish()
 
 
 @app.route("/post/<int:post_id>/edit", methods=["POST"])
