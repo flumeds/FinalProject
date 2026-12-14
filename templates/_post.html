@@ -130,29 +130,45 @@
     </span>
   </div>
 
-  <!-- Replies -->
-  <div class="replies">
-    {% for r in p.replies %}
-      <div class="reply">
-        <div class="reply-head">
+ <!-- Replies -->
+<div class="replies">
+  {% for r in p.replies %}
+    <div class="reply"
+         {% if loop.index > 3 %}
+           data-extra-reply hidden
+         {% endif %}>
 
-          <a href="{{ url_for('profile', username=r.user.username) }}">
-            <b>@{{ r.user.username }}</b>
-          </a>
+      <div class="reply-head">
 
-          <span class="muted">· {{ r.created.strftime("%b %d, %H:%M") }} UTC</span>
+        <a href="{{ url_for('profile', username=r.user.username) }}">
+          <b>@{{ r.user.username }}</b>
+        </a>
 
-          {% if me and r.user_id == me.id %}
-            <form method="post" action="{{ url_for('delete_reply', reply_id=r.id) }}" class="inline">
-              <button class="link">Delete</button>
-            </form>
-          {% endif %}
+        <span class="muted">· {{ r.created.strftime("%b %d, %H:%M") }} UTC</span>
 
-        </div>
+        {% if me and r.user_id == me.id %}
+          <form method="post" action="{{ url_for('delete_reply', reply_id=r.id) }}" class="inline">
+            <button class="link">Delete</button>
+          </form>
+        {% endif %}
 
-        <p class="reply-body">{{ r.body }}</p>
       </div>
-    {% endfor %}
+
+      <p class="reply-body">{{ r.body }}</p>
+    </div>
+  {% endfor %}
+
+  <!-- See more / Hide replies button -->
+  {% if p.replies|length > 3 %}
+    <button
+      type="button"
+      class="toggle-replies"
+      data-toggle-replies
+      data-hidden-count="{{ p.replies|length - 3 }}"
+      aria-expanded="false">
+      See {{ p.replies|length - 3 }} more {{ "reply" if p.replies|length == 4 else "replies" }}
+    </button>
+  {% endif %}
 
     {% if me %}
       <form class="reply-form" method="post" action="{{ url_for('create_reply', post_id=p.id) }}">

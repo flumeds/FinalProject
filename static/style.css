@@ -241,3 +241,24 @@ button.like.on { background:#ffe3e8; color:#d6284a; }
         width: 75px;
     }
 }
+
+/* Expand and collapse replies */
+
+.reply[hidden] {
+    display: none;
+}
+
+button.toggle-replies {
+    display: block;
+    background: none;
+    color: var(--accent);
+    padding: .5rem 0;
+    margin: .3rem 0;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button.toggle-replies:hover {
+    text-decoration: underline;
+}

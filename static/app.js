@@ -274,3 +274,40 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
     mediaPreview.appendChild(info);
   }
 }
+
+// Expand and collapse additional replies
+document.querySelectorAll("[data-toggle-replies]").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        // Find the replies belonging to this post
+        const container = button.closest(".replies");
+
+        // Get all additional replies
+        const extraReplies = container.querySelectorAll(
+            "[data-extra-reply]"
+        );
+
+        // Check whether replies are currently expanded
+        const expanded =
+            button.getAttribute("aria-expanded") === "true";
+
+        // Show or hide additional replies
+        extraReplies.forEach(reply => {
+            reply.hidden = expanded;
+        });
+
+        // Update expanded state
+        button.setAttribute("aria-expanded", String(!expanded));
+
+        // Update button text
+        if (expanded) {
+            const count = Number(button.dataset.hiddenCount);
+
+            button.textContent =
+                `See ${count} more ${count === 1 ? "reply" : "replies"}`;
+        } else {
+            button.textContent = "Hide replies";
+        }
+    });
+});
