@@ -1382,3 +1382,41 @@ button.remove-gif:hover {
     height: auto;
     margin: 0 auto;
 }
+/* ---------- "New posts" banner (live feed) ---------- */
+.new-posts-wrap {
+  position: sticky;
+  top: .75rem;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+  pointer-events: none;
+}
+
+.new-posts-wrap[hidden] {
+  display: none;
+}
+
+button.new-posts-banner {
+  pointer-events: auto;
+  padding: .5rem 1.1rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: .9rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+  animation: new-posts-in .25s ease;
+}
+
+button.new-posts-banner:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+@keyframes new-posts-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.new-posts-banner { animation: none; }
+}

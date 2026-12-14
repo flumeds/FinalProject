@@ -383,6 +383,40 @@ if (liveFeed) {
 
     let updatingFeed = false;
 
+    // Banner shown when other people have posted. New posts are NOT inserted
+    // automatically; the user chooses when to load them.
+    const bannerWrap = document.createElement("div");
+    bannerWrap.className = "new-posts-wrap";
+    bannerWrap.hidden = true;
+    bannerWrap.setAttribute("role", "status");
+    bannerWrap.setAttribute("aria-live", "polite");
+
+    const bannerBtn = document.createElement("button");
+    bannerBtn.type = "button";
+    bannerBtn.className = "new-posts-banner";
+    bannerWrap.appendChild(bannerBtn);
+    liveFeed.before(bannerWrap);
+
+    function updateBanner(count) {
+        bannerWrap.hidden = count === 0;
+
+        if (count > 0) {
+            bannerBtn.textContent =
+                `↑ ${count} new ${count === 1 ? "post" : "posts"} · Show`;
+        }
+    }
+
+    bannerBtn.addEventListener("click", async () => {
+        bannerBtn.disabled = true;
+
+        try {
+            await window.refreshFeed();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        } finally {
+            bannerBtn.disabled = false;
+        }
+    });
+
     // Check whether a user is interacting with a post
     function isInteracting(post) {
         return (
@@ -397,7 +431,8 @@ if (liveFeed) {
     }
 
     // Automatically retrieve updated posts
-    async function updateFeed() {
+    // showNew = true inserts new posts; otherwise they only trigger the banner
+    async function updateFeed(showNew = false) {
 
         if (updatingFeed || document.hidden) return;
 
@@ -430,8 +465,12 @@ if (liveFeed) {
             });
 
             const incomingIds = new Set();
+            const pendingIds = new Set();
+            const feedWasEmpty = existingPosts.size === 0;
 
-            incomingPosts.forEach(newPost => {
+            // Walk oldest to newest so a new post's next sibling is already
+            // in place when we insert it (keeps multiple new posts in order)
+            [...incomingPosts].reverse().forEach(newPost => {
 
                 const id = newPost.dataset.postId;
                 incomingIds.add(id);
@@ -494,6 +533,13 @@ if (liveFeed) {
 
                 } else {
 
+                    // Hold new posts back until the user asks for them
+                    // (an empty feed has nothing to disturb, so fill it)
+                    if (!showNew && !feedWasEmpty) {
+                        pendingIds.add(id);
+                        return;
+                    }
+
                     // Add a newly created post in feed order
                     const nextPost = newPost.nextElementSibling;
                     const nextId = nextPost?.dataset.postId;
@@ -520,12 +566,15 @@ if (liveFeed) {
             });
 
             // Remove the empty-feed message when posts appear
-            if (incomingPosts.length > 0) {
+            if (liveFeed.querySelector("[data-post-id]")) {
                 liveFeed.querySelectorAll(":scope > p.muted")
                     .forEach(message => message.remove());
-            } else if (!liveFeed.querySelector("[data-post-id]")) {
+            } else if (incomingPosts.length === 0) {
                 liveFeed.innerHTML = html;
             }
+
+            // Show or hide the "new posts" banner
+            updateBanner(pendingIds.size);
 
         } catch (error) {
             console.error("Unable to update feed:", error);
@@ -539,11 +588,11 @@ if (liveFeed) {
             while (updatingFeed) {
               await new Promise(resolve => setTimeout(resolve, 100));
         }
-        await updateFeed();
+        await updateFeed(true);
     };
 
     // Check for updates every 5 seconds
-    setInterval(updateFeed, 5000);
+    setInterval(() => updateFeed(), 5000);
 }
 
 // ---------- Notification badge ----------
