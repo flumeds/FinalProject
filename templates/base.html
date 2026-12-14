@@ -15,22 +15,26 @@
   <a class="brand" href="{{ url_for('feed') }}">Shelfie</a>
 
   {% if me %}
-    <a href="{{ url_for('feed') }}">
+    <a href="{{ url_for('feed') }}"
+      class="{% if request.endpoint == 'feed' %}active{% endif %}">
       <i data-lucide="house" aria-hidden="true"></i>
       <span>Feed</span>
     </a>
 
-    <a href="{{ url_for('trending') }}">
+    <a href="{{ url_for('trending') }}"
+      class="{% if request.endpoint == 'trending' %}active{% endif %}">
       <i data-lucide="trending-up" aria-hidden="true"></i>
       <span>Trending</span>
     </a>
 
-    <a href="{{ url_for('people') }}">
+    <a href="{{ url_for('people') }}"
+      class="{% if request.endpoint == 'people' %}active{% endif %}">
       <i data-lucide="users" aria-hidden="true"></i>
       <span>People</span>
     </a>
 
-    <a href="{{ url_for('notifications') }}">
+    <a href="{{ url_for('notifications') }}"
+      class="{% if request.endpoint == 'notifications' %}active{% endif %}">
       <i data-lucide="bell" aria-hidden="true"></i>
       <span>Notifications</span>
       <span id="notif-badge" class="badge"
@@ -39,7 +43,8 @@
       </span>
     </a>
 
-    <a href="{{ url_for('profile', username=me.username) }}">
+    <a href="{{ url_for('profile', username=me.username) }}"
+      class="{% if request.endpoint == 'profile' and request.view_args.get('username') == me.username %}active{% endif %}">
       <i data-lucide="circle-user" aria-hidden="true"></i>
       <span>@{{ me.username }}</span>
     </a>

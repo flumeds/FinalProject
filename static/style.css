@@ -926,3 +926,21 @@ body.has-sidebar {
     margin-top: 0;
   }
 }
+
+/* Active navigation link - light mode */
+.nav-sidebar a.active:not(.brand) {
+  background: #ece9ff;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Active navigation link - dark mode */
+[data-theme="dark"] .nav-sidebar a.active:not(.brand) {
+  background: #30274c;
+  color: var(--accent);
+}
+
+/* Active navigation icon */
+.nav-sidebar a.active svg {
+  stroke-width: 2.2;
+}
