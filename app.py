@@ -15,6 +15,9 @@ load_dotenv()
 TMDB_API_TOKEN = os.environ.get("TMDB_API_TOKEN")
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_URL = "https://image.tmdb.org/t/p/w500"
+# RAWG Video Game API
+RAWG_API_KEY = os.environ.get("RAWG_API_KEY")
+RAWG_BASE_URL = "https://api.rawg.io/api"
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
