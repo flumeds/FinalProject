@@ -532,6 +532,12 @@ button.like.on {
   overflow-y: auto;
 }
 
+#post-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
 #post-dialog .postform {
   grid-template-columns: 1fr 2fr;
 }
