@@ -522,8 +522,14 @@ button.like.on {
 
 /* New post dialog */
 #post-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: 680px;
   max-width: calc(100% - 2rem);
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
 }
 
 #post-dialog .postform {
@@ -1154,4 +1160,219 @@ button.toast-close:hover {
     width: auto;
     max-width: none;
   }
+}
+
+/* ========================================
+   GIF REPLIES
+   ======================================== */
+
+/* Reply form layout */
+.gif-reply-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+}
+
+.reply-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.reply-input-row input[name="body"] {
+    flex: 1;
+    min-width: 0;
+}
+
+/* GIF button */
+button.gif-toggle {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s, color 0.2s;
+}
+
+button.gif-toggle:hover,
+button.gif-toggle[aria-expanded="true"] {
+    background: var(--accent);
+    color: white;
+}
+
+/* GIF search panel */
+.gif-picker {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.gif-search {
+    width: 100%;
+    margin-bottom: 12px;
+    border-radius: 8px;
+}
+
+/* GIF results grid */
+.gif-results {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* Individual GIF result */
+button.gif-option {
+    display: block;
+    padding: 0;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s, opacity 0.2s;
+}
+
+button.gif-option:hover {
+    border-color: var(--accent);
+    opacity: 0.85;
+}
+
+.gif-option img {
+    display: block;
+    width: 100%;
+    height: 110px;
+    object-fit: cover;
+}
+
+/* GIPHY attribution */
+.gif-attribution {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+/* Selected GIF preview */
+.gif-preview {
+    position: relative;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.selected-gif {
+    display: block;
+    max-width: 100%;
+    max-height: 180px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+/* Remove GIF button */
+button.remove-gif {
+    display: block;
+    background: transparent;
+    color: #ef4444;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 0 0;
+    cursor: pointer;
+}
+
+button.remove-gif:hover {
+    text-decoration: underline;
+}
+
+/* GIFs inside posted replies */
+.reply-gif {
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.reply-gif img {
+    display: block;
+    max-width: min(280px, 100%);
+    max-height: 220px;
+    border-radius: 10px;
+    object-fit: contain;
+}
+
+/* Ensure hidden elements remain hidden */
+.gif-picker[hidden],
+.gif-preview[hidden] {
+    display: none;
+}
+
+/* Dark mode */
+:root[data-theme="dark"] button.gif-toggle {
+    background: transparent;
+    color: var(--accent);
+}
+
+:root[data-theme="dark"] button.gif-toggle:hover,
+:root[data-theme="dark"] button.gif-toggle[aria-expanded="true"] {
+    background: var(--accent);
+    color: #0f1117;
+}
+
+:root[data-theme="dark"] button.gif-option,
+:root[data-theme="dark"] button.remove-gif {
+    background: transparent;
+}
+
+:root[data-theme="dark"] .gif-picker {
+    background: var(--card);
+}
+
+:root[data-theme="dark"] .gif-preview {
+    background: var(--bg);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .gif-results {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: 260px;
+    }
+
+    .gif-option img {
+        height: 100px;
+    }
+
+    .reply-gif img {
+        max-width: min(220px, 100%);
+    }
+
+    .reply-input-row {
+        gap: 6px;
+    }
+
+    button.gif-toggle {
+        padding: 8px;
+    }
+}
+
+.gif-attribution img {
+    display: block;
+    width: 120px;
+    height: auto;
+    margin: 0 auto;
 }
