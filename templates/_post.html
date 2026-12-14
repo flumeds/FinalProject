@@ -115,7 +115,7 @@
   <!-- User's personal review -->
   {% if p.review %}
     <div class="post-review">
-      {% % if p.media.tmdb_id or p.media.rawg_id % %}
+      {%if p.media.tmdb_id or p.media.rawg_id%}
         <strong>Review</strong>
       {% endif %}
       <p>{{ p.review }}</p>
