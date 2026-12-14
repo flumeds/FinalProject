@@ -2,11 +2,16 @@
   <div class="meta post-top">
     <div class="post-user">
       {% set av = avatar_versions().get(p.user_id) %}
-      {% if av is not none %}<img class="avatar sm" src="{{ url_for('avatar', username=p.user.username) }}?v={{ av }}" alt="">
-      {% else %}<span class="avatar sm blank">{{ p.user.username[0]|upper }}</span>{% endif %}
+      {% if av is not none %}
+        <img class="avatar sm" src="{{ url_for('avatar', username=p.user.username) }}?v={{ av }}" alt="">
+      {% else %}
+        <span class="avatar sm blank">{{ p.user.username[0]|upper }}</span>
+      {% endif %}
+
       <a href="{{ url_for('profile', username=p.user.username) }}">
         <b>@{{ p.user.username }}</b>
       </a>
+
       <span class="muted">{{ p.status }}</span>
       <span class="muted">· {{ p.created.strftime("%b %d, %H:%M") }} UTC</span>
     </div>
@@ -26,10 +31,10 @@
     {% endif %}
   </div>
 
-  <!-- TMDB media information -->
+  <!-- Media information -->
   <div class="post-media">
 
-    <!-- Movie or TV show poster -->
+    <!-- Media poster -->
     {% if p.media.poster %}
       <img
         class="post-poster"
@@ -105,78 +110,82 @@
         </div>
       {% endif %}
 
+      <!-- Google Books attribution -->
       {% if p.media.google_books_id %}
         <p class="muted">
-            Book information provided by
-            <a href="https://books.google.com/books?id={{ p.media.google_books_id }}"
-              target="_blank"
-              rel="noopener noreferrer">
-                Google Books
-            </a>
+          Book information provided by
+          <a href="https://books.google.com/books?id={{ p.media.google_books_id }}"
+             target="_blank"
+             rel="noopener noreferrer">
+            Google Books
+          </a>
         </p>
-    {% endif %}
+      {% endif %}
 
+      <!-- RAWG attribution -->
       {% if p.media.rawg_id %}
         <p class="muted">
           Game information provided by
-          <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">
+          <a href="https://rawg.io/"
+             target="_blank"
+             rel="noopener noreferrer">
             RAWG
           </a>
         </p>
-{% endif %}
+      {% endif %}
 
     </div>
   </div>
 
-      <!-- RAWG community rating -->
-    {% if p.media.rawg_rating is not none %}
+  <!-- RAWG community rating -->
+  {% if p.media.rawg_rating is not none %}
+    <p class="media-rating">
+      <strong>RAWG Rating:</strong>
+      {{ "%.1f"|format(p.media.rawg_rating) }}/5
+    </p>
+  {% endif %}
+
+  <!-- Google Books information -->
+  {% if p.media.google_books_id %}
+
+    {% if p.media.book_rating is not none %}
       <p class="media-rating">
-        <strong>RAWG Rating:</strong>
-        {{ "%.1f"|format(p.media.rawg_rating) }}/5
+        <strong>Google Books Rating:</strong>
+        {{ "%.1f"|format(p.media.book_rating) }}/5
       </p>
     {% endif %}
 
-        <!-- Google Books information -->
-    {% if p.media.google_books_id %}
-
-        {% if p.media.book_rating is not none %}
-            <p class="media-rating">
-                <strong>Google Books Rating:</strong>
-                {{ "%.1f"|format(p.media.book_rating) }}/5
-            </p>
-        {% endif %}
-
-        {% if p.media.authors %}
-            <p class="media-rating">
-                <strong>Authors:</strong>
-                {{ p.media.authors }}
-            </p>
-        {% endif %}
-
-        {% if p.media.page_count %}
-            <p class="media-rating">
-                <strong>Pages:</strong>
-                {{ p.media.page_count }}
-            </p>
-        {% endif %}
-
-    {% endif %}
-
-    <!-- Gaming platforms -->
-    {% if p.media.platforms %}
-      <p class="media-platforms">
-        <strong>Platforms:</strong>
-        {{ p.media.platforms }}
+    {% if p.media.authors %}
+      <p class="media-rating">
+        <strong>Authors:</strong>
+        {{ p.media.authors }}
       </p>
     {% endif %}
 
-    <!-- Game genres -->
-    {% if p.media.genres %}
-      <p class="media-genres">
-        <strong>Genres:</strong>
-        {{ p.media.genres }}
+    {% if p.media.page_count %}
+      <p class="media-rating">
+        <strong>Pages:</strong>
+        {{ p.media.page_count }}
       </p>
     {% endif %}
+
+  {% endif %}
+
+  <!-- Gaming platforms -->
+  {% if p.media.platforms %}
+    <p class="media-platforms">
+      <strong>Platforms:</strong>
+      {{ p.media.platforms }}
+    </p>
+  {% endif %}
+
+  <!-- Game genres -->
+  {% if p.media.genres %}
+    <p class="media-genres">
+      <strong>Genres:</strong>
+      {{ p.media.genres }}
+    </p>
+  {% endif %}
 
   <!-- User's personal review -->
   {% if p.review %}
@@ -190,29 +199,52 @@
 
   <!-- Edit post functionality -->
   {% if me and p.user_id == me.id %}
-    <form method="post" action="{{ url_for('edit_post', post_id=p.id) }}" class="edit-form" id="post-edit-{{ p.id }}" hidden>
+    <form method="post"
+          action="{{ url_for('edit_post', post_id=p.id) }}"
+          class="edit-form"
+          id="post-edit-{{ p.id }}"
+          hidden>
 
       <div class="edit-row">
+
         <select name="status" data-edit-status="post-rating-{{ p.id }}">
           {% for s in STATUSES %}
-            <option value="{{ s }}" {% if p.status == s %}selected{% endif %}>{{ s }}</option>
+            <option value="{{ s }}" {% if p.status == s %}selected{% endif %}>
+              {{ s }}
+            </option>
           {% endfor %}
         </select>
 
-        <select name="rating" id="post-rating-{{ p.id }}" {% if p.status != "finished" %}disabled{% endif %} title="You can rate it once you've finished">
-          <option value="" {% if not p.rating %}selected{% endif %} disabled>Rating (when finished)</option>
+        <select name="rating"
+                id="post-rating-{{ p.id }}"
+                {% if p.status != "finished" %}disabled{% endif %}
+                title="You can rate it once you've finished">
+
+          <option value="" {% if not p.rating %}selected{% endif %} disabled>
+            Rating (when finished)
+          </option>
 
           {% for r in [5,4,3,2,1] %}
-            <option value="{{ r }}" {% if p.rating == r %}selected{% endif %}>{{ "★" * r }}</option>
+            <option value="{{ r }}" {% if p.rating == r %}selected{% endif %}>
+              {{ "★" * r }}
+            </option>
           {% endfor %}
+
         </select>
+
       </div>
 
-      <textarea name="review" maxlength="500" placeholder="Your take (optional)">{{ p.review or "" }}</textarea>
+      <textarea name="review"
+                maxlength="500"
+                placeholder="Your take (optional)">{{ p.review or "" }}</textarea>
 
       <div class="edit-actions">
         <button type="submit">Save</button>
-        <button type="button" class="link" data-edit-cancel="post-edit-{{ p.id }}">Cancel</button>
+        <button type="button"
+                class="link"
+                data-edit-cancel="post-edit-{{ p.id }}">
+          Cancel
+        </button>
       </div>
 
     </form>
@@ -220,60 +252,151 @@
 
   <!-- Likes and reply count -->
   <div class="actions">
-    <button class="like {{ 'on' if p.id in liked_ids }}" data-id="{{ p.id }}">
+
+    <button class="like {{ 'on' if p.id in liked_ids }}"
+            data-id="{{ p.id }}">
       ♥ <span>{{ p.likes|length }}</span>
     </button>
 
     <span class="muted">
       {{ p.replies|length }} {{ "reply" if p.replies|length == 1 else "replies" }}
     </span>
+
   </div>
 
- <!-- Replies -->
-<div class="replies">
-  {% for r in p.replies %}
-    <div class="reply"
-         {% if loop.index > 3 %}
-           data-extra-reply hidden
-         {% endif %}>
+  <!-- Replies -->
+  <div class="replies">
 
-      <div class="reply-head">
+    {% for r in p.replies %}
 
-        <a href="{{ url_for('profile', username=r.user.username) }}">
-          <b>@{{ r.user.username }}</b>
-        </a>
+      <div class="reply"
+           {% if loop.index > 3 %}
+             data-extra-reply hidden
+           {% endif %}>
 
-        <span class="muted">· {{ r.created.strftime("%b %d, %H:%M") }} UTC</span>
+        <div class="reply-head">
 
-        {% if me and r.user_id == me.id %}
-          <form method="post" action="{{ url_for('delete_reply', reply_id=r.id) }}" class="inline">
-            <button class="link">Delete</button>
-          </form>
+          <a href="{{ url_for('profile', username=r.user.username) }}">
+            <b>@{{ r.user.username }}</b>
+          </a>
+
+          <span class="muted">
+            · {{ r.created.strftime("%b %d, %H:%M") }} UTC
+          </span>
+
+          {% if me and r.user_id == me.id %}
+            <form method="post"
+                  action="{{ url_for('delete_reply', reply_id=r.id) }}"
+                  class="inline">
+              <button class="link">Delete</button>
+            </form>
+          {% endif %}
+
+        </div>
+
+        <!-- Text reply -->
+        {% if r.body %}
+          <p class="reply-body">{{ r.body }}</p>
+        {% endif %}
+
+        <!-- GIF reply -->
+        {% if r.gif_url %}
+          <div class="reply-gif">
+            <img
+              src="{{ r.gif_url }}"
+              alt="GIF reply"
+              loading="lazy"
+            >
+          </div>
         {% endif %}
 
       </div>
 
-      <p class="reply-body">{{ r.body }}</p>
-    </div>
-  {% endfor %}
+    {% endfor %}
 
-  <!-- See more / Hide replies button -->
-  {% if p.replies|length > 3 %}
-    <button
-      type="button"
-      class="toggle-replies"
-      data-toggle-replies
-      data-hidden-count="{{ p.replies|length - 3 }}"
-      aria-expanded="false">
-      See {{ p.replies|length - 3 }} more {{ "reply" if p.replies|length == 4 else "replies" }}
-    </button>
-  {% endif %}
-
-    {% if me %}
-      <form class="reply-form" method="post" action="{{ url_for('create_reply', post_id=p.id) }}">
-        <input name="body" maxlength="400" placeholder="Write a reply..." required>
-        <button>Reply</button>
-      </form>
+    <!-- See more / Hide replies button -->
+    {% if p.replies|length > 3 %}
+      <button
+        type="button"
+        class="toggle-replies"
+        data-toggle-replies
+        data-hidden-count="{{ p.replies|length - 3 }}"
+        aria-expanded="false">
+        See {{ p.replies|length - 3 }} more {{ "reply" if p.replies|length == 4 else "replies" }}
+      </button>
     {% endif %}
+
+    <!-- Reply form with GIF support -->
+    {% if me %}
+
+      <form class="reply-form gif-reply-form"
+            method="post"
+            action="{{ url_for('create_reply', post_id=p.id) }}">
+
+        <div class="reply-input-row">
+
+          <!-- Text input -->
+          <input
+            name="body"
+            maxlength="400"
+            placeholder="Write a reply..."
+            autocomplete="off"
+          >
+
+          <!-- Selected GIF URL -->
+          <input type="hidden" name="gif_url">
+
+          <!-- Open GIF picker -->
+          <button
+            type="button"
+            class="gif-toggle"
+            aria-label="Search GIFs"
+            aria-expanded="false">
+            GIF
+          </button>
+
+          <!-- Submit reply -->
+          <button type="submit">Reply</button>
+
+        </div>
+
+        <!-- GIF search panel -->
+        <div class="gif-picker" hidden>
+
+          <input
+            type="search"
+            class="gif-search"
+            placeholder="Search GIFs..."
+            aria-label="Search GIFs"
+            autocomplete="off"
+          >
+
+          <!-- GIF search results -->
+          <div class="gif-results"></div>
+
+          <!-- GIPHY attribution -->
+          <div class="gif-attribution">
+            <img
+                src="{{ url_for('static', filename='powered-by-giphy.png') }}"
+                alt="Powered by GIPHY">
+          </div>
+
+        </div>
+
+        <!-- Selected GIF preview -->
+        <div class="gif-preview" hidden>
+
+          <img class="selected-gif" alt="Selected GIF">
+
+          <button type="button" class="remove-gif">
+            Remove GIF
+          </button>
+
+        </div>
+
+      </form>
+
+    {% endif %}
+
   </div>
 </article>

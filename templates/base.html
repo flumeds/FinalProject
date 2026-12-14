@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="giphy-api-key" content="{{ GIPHY_API_KEY }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shelfie</title>
   <script>
@@ -107,6 +108,12 @@
   if (window.lucide) {
     lucide.createIcons();
   }
+</script>
+
+<script>
+    window.GIPHY_API_KEY = document.querySelector(
+        'meta[name="giphy-api-key"]'
+    ).content;
 </script>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>

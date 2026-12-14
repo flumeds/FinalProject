@@ -3,6 +3,7 @@ import requests
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
 from functools import wraps
+from urllib.parse import urlparse
 import re
 import html
 from flask import (Flask, render_template, request, redirect, url_for,
@@ -23,7 +24,11 @@ RAWG_BASE_URL = "https://api.rawg.io/api"
 GOOGLE_BOOKS_API_KEY = os.environ.get("GOOGLE_BOOKS_API_KEY")
 GOOGLE_BOOKS_BASE_URL = "https://www.googleapis.com/books/v1"
 
+GIPHY_API_KEY = os.environ.get("GIPHY_API_KEY", "")
+
+
 app = Flask(__name__)
+app.jinja_env.globals["GIPHY_API_KEY"] = GIPHY_API_KEY
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
 db_url = os.environ.get("DATABASE_URL", "sqlite:///media.db")
 if db_url.startswith("postgres://"):
@@ -79,6 +84,7 @@ class Reply(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=False)
     body = db.Column(db.String(400), nullable=False)
+    gif_url = db.Column(db.String(500), nullable=True)
     created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     user = db.relationship("User")
 
@@ -867,22 +873,67 @@ def like(post_id):
 def create_reply(post_id):
     me = current_user()
     post = db.session.get(Post, post_id) or abort(404)
-    body = " ".join(request.form.get("body", "").split())[:400]
-    if not body:
-        if request.headers.get("X-Requested-With") == "fetch":
-            return "Reply cannot be empty.", 400
-        flash("Reply cannot be empty.", "error")
-        return redirect(request.referrer or url_for("feed"))
-    reply = Reply(user_id=me.id, post_id=post.id, body=body)
-    db.session.add(reply)
-    db.session.flush()  # get reply.id
-    notify(post.user_id, me.id, "reply", post_id=post.id, reply_id=reply.id)
-    db.session.commit()
-    flash("Reply posted successfully!", "success")
 
-    # AJAX request: send back the updated post instead of redirecting
-    if request.headers.get("X-Requested-With") == "fetch":
-        return render_template("_post.html", p=post)
+    body = " ".join(request.form.get("body", "").split())[:400]
+    gif_url = request.form.get("gif_url", "").strip()
+
+    # Require text or a GIF
+    if not body and not gif_url:
+        flash("Please enter a reply or select a GIF.", "error")
+        return redirect(request.referrer or url_for("feed"))
+
+    # Validate the GIF URL
+    if gif_url:
+        try:
+            parsed = urlparse(gif_url)
+            host = parsed.hostname or ""
+
+            valid_gif = (
+                len(gif_url) <= 500
+                and parsed.scheme == "https"
+                and host in {
+                    "media.giphy.com",
+                    "media0.giphy.com",
+                    "media1.giphy.com",
+                    "media2.giphy.com",
+                    "media3.giphy.com",
+                    "media4.giphy.com"
+                }
+                and parsed.path.endswith(".gif")
+                and not parsed.username
+                and not parsed.password
+                and parsed.port in (None, 443)
+            )
+        except ValueError:
+            valid_gif = False
+
+        if not valid_gif:
+            flash("Invalid GIF selected.", "error")
+            return redirect(request.referrer or url_for("feed"))
+
+    # Create the reply
+    reply = Reply(
+        user_id=me.id,
+        post_id=post.id,
+        body=body,
+        gif_url=gif_url or None
+    )
+
+    db.session.add(reply)
+    db.session.flush()
+
+    # Notify the post owner
+    notify(
+        post.user_id,
+        me.id,
+        "reply",
+        post_id=post.id,
+        reply_id=reply.id
+    )
+
+    db.session.commit()
+
+    flash("Reply posted successfully!", "success")
 
     return redirect(request.referrer or url_for("feed"))
 

@@ -390,7 +390,9 @@ if (liveFeed) {
             post.querySelector(".edit-form:not([hidden])") ||
             post.querySelector(".menu.open") ||
             post.querySelector(".like:disabled") ||
-            post.querySelector(".reply-form input")?.value.trim()
+            post.querySelector('.reply-form input[name="body"]')?.value.trim() ||
+            post.querySelector(".gif-picker:not([hidden])") ||
+            post.querySelector('.reply-form input[name="gif_url"]')?.value.trim()
         );
     }
 
