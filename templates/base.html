@@ -6,8 +6,8 @@
   <title>Shelfie</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<nav>
+<body class="{% if me %}has-sidebar{% endif %}">
+<nav class="{% if me %}nav-sidebar{% else %}guest-nav{% endif %}">
   <a class="brand" href="{{ url_for('feed') }}">Shelfie</a>
   {% if me %}
     <a href="{{ url_for('feed') }}">Feed</a>
