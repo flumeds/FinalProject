@@ -44,10 +44,15 @@
     </a>
 
     <a href="{{ url_for('profile', username=me.username) }}"
-      class="{% if request.endpoint == 'profile' and request.view_args.get('username') == me.username %}active{% endif %}">
-      <i data-lucide="circle-user" aria-hidden="true"></i>
-      <span>@{{ me.username }}</span>
-    </a>
+   class="{% if request.endpoint == 'profile' and request.view_args.get('username') == me.username %}active{% endif %}">
+  {% set av = avatar_versions().get(me.id) %}
+  {% if av is not none %}
+    <img class="avatar xs" src="{{ url_for('avatar', username=me.username) }}?v={{ av }}" alt="" aria-hidden="true">
+  {% else %}
+    <i data-lucide="circle-user" aria-hidden="true"></i>
+  {% endif %}
+  <span>@{{ me.username }}</span>
+</a>
 
     <div class="theme-control">
       <button type="button" id="theme-toggle" class="theme-toggle">
@@ -94,6 +99,7 @@
   {% endfor %}
 
 </div>
+{% block content %}{% endblock %}
 </main>
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
