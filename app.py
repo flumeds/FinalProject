@@ -357,17 +357,40 @@ def search_media():
 
 
 # ---------- feed & posting ----------
+# ---------- feed & posting ----------
 @app.route("/")
+@app.route("/api/feed")
 @login_required
 def feed():
     me = current_user()
     ftype = request.args.get("type", "")
-    ids = [f.followed_id for f in Follow.query.filter_by(follower_id=me.id)] + [me.id]
+
+    ids = [f.followed_id for f in Follow.query.filter_by(
+        follower_id=me.id
+    )] + [me.id]
+
     q = Post.query.filter(Post.user_id.in_(ids))
+
     if ftype in TYPES:
         q = q.join(MediaItem).filter(MediaItem.type == ftype)
+
     posts = q.order_by(Post.created.desc()).limit(100).all()
-    return render_template("feed.html", posts=posts, ftype=ftype)
+
+    # Return only posts for AJAX requests
+    if request.path == "/api/feed":
+        return render_template(
+            "_feed_posts.html",
+            posts=posts,
+            ftype=ftype,
+            me=me
+        ), 200, {"Cache-Control": "no-store"}
+
+    # Return the entire page for normal requests
+    return render_template(
+        "feed.html",
+        posts=posts,
+        ftype=ftype
+    )
 
 
 @app.route("/post", methods=["POST"])

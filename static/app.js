@@ -276,38 +276,174 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
 }
 
 // Expand and collapse additional replies
-document.querySelectorAll("[data-toggle-replies]").forEach(button => {
+document.addEventListener("click", (e) => {
 
-    button.addEventListener("click", () => {
+    const button = e.target.closest("[data-toggle-replies]");
 
-        // Find the replies belonging to this post
-        const container = button.closest(".replies");
+    if (!button) return;
 
-        // Get all additional replies
-        const extraReplies = container.querySelectorAll(
-            "[data-extra-reply]"
-        );
+    const container = button.closest(".replies");
 
-        // Check whether replies are currently expanded
-        const expanded =
-            button.getAttribute("aria-expanded") === "true";
+    const extraReplies = container.querySelectorAll(
+        "[data-extra-reply]"
+    );
 
-        // Show or hide additional replies
-        extraReplies.forEach(reply => {
-            reply.hidden = expanded;
-        });
+    const expanded =
+        button.getAttribute("aria-expanded") === "true";
 
-        // Update expanded state
-        button.setAttribute("aria-expanded", String(!expanded));
-
-        // Update button text
-        if (expanded) {
-            const count = Number(button.dataset.hiddenCount);
-
-            button.textContent =
-                `See ${count} more ${count === 1 ? "reply" : "replies"}`;
-        } else {
-            button.textContent = "Hide replies";
-        }
+    extraReplies.forEach(reply => {
+        reply.hidden = expanded;
     });
+
+    button.setAttribute("aria-expanded", String(!expanded));
+
+    if (expanded) {
+        const count = Number(button.dataset.hiddenCount);
+
+        button.textContent =
+            `See ${count} more ${count === 1 ? "reply" : "replies"}`;
+    } else {
+        button.textContent = "Hide replies";
+    }
 });
+
+// ---------- AJAX Live Feed ----------
+
+const liveFeed = document.getElementById("live-feed");
+
+if (liveFeed) {
+
+    let updatingFeed = false;
+
+    // Check whether a user is interacting with a post
+    function isInteracting(post) {
+        return (
+            post.contains(document.activeElement) ||
+            post.querySelector(".edit-form:not([hidden])") ||
+            post.querySelector(".menu.open") ||
+            post.querySelector(".like:disabled") ||
+            post.querySelector(".reply-form input")?.value.trim()
+        );
+    }
+
+    // Automatically retrieve updated posts
+    async function updateFeed() {
+
+        if (updatingFeed || document.hidden) return;
+
+        updatingFeed = true;
+
+        try {
+            // Preserve the selected category filter
+            const params = window.location.search;
+
+            const response = await fetch(`/api/feed${params}`, {
+                cache: "no-store"
+            });
+
+            if (!response.ok || response.redirected) return;
+
+            const html = await response.text();
+
+            // Convert returned HTML into DOM elements
+            const temporary = document.createElement("div");
+            temporary.innerHTML = html;
+
+            const incomingPosts = temporary.querySelectorAll(
+                "[data-post-id]"
+            );
+
+            const existingPosts = new Map();
+
+            liveFeed.querySelectorAll("[data-post-id]").forEach(post => {
+                existingPosts.set(post.dataset.postId, post);
+            });
+
+            const incomingIds = new Set();
+
+            incomingPosts.forEach(newPost => {
+
+                const id = newPost.dataset.postId;
+                incomingIds.add(id);
+
+                const oldPost = existingPosts.get(id);
+
+                // Existing post
+                if (oldPost) {
+
+                    // Do not interrupt typing or editing
+                    if (isInteracting(oldPost)) return;
+
+                    // Preserve expanded replies
+                    const oldToggle = oldPost.querySelector(
+                        "[data-toggle-replies]"
+                    );
+
+                    const newToggle = newPost.querySelector(
+                        "[data-toggle-replies]"
+                    );
+
+                    if (
+                        oldToggle?.getAttribute("aria-expanded") === "true"
+                        && newToggle
+                    ) {
+                        newPost.querySelectorAll(
+                            "[data-extra-reply]"
+                        ).forEach(reply => {
+                            reply.hidden = false;
+                        });
+
+                        newToggle.setAttribute("aria-expanded", "true");
+                        newToggle.textContent = "Hide replies";
+                    }
+
+                    // Replace only if the content changed
+                    if (oldPost.outerHTML !== newPost.outerHTML) {
+                        oldPost.replaceWith(newPost);
+                    }
+
+                } else {
+
+                    // Add a newly created post in feed order
+                    const nextPost = newPost.nextElementSibling;
+                    const nextId = nextPost?.dataset.postId;
+
+                    const nextExisting = nextId
+                        ? existingPosts.get(nextId)
+                        : null;
+
+                    if (nextExisting && nextExisting.isConnected) {
+                        nextExisting.before(newPost);
+                    } else {
+                        liveFeed.appendChild(newPost);
+                    }
+
+                    existingPosts.set(id, newPost);
+                }
+            });
+
+            // Remove posts that were deleted
+            existingPosts.forEach((post, id) => {
+                if (!incomingIds.has(id) && !isInteracting(post)) {
+                    post.remove();
+                }
+            });
+
+            // Remove the empty-feed message when posts appear
+            if (incomingPosts.length > 0) {
+                liveFeed.querySelectorAll(":scope > p.muted")
+                    .forEach(message => message.remove());
+            } else if (!liveFeed.querySelector("[data-post-id]")) {
+                liveFeed.innerHTML = html;
+            }
+
+        } catch (error) {
+            console.error("Unable to update feed:", error);
+        } finally {
+            updatingFeed = false;
+        }
+    }
+
+    // Check for updates every 5 seconds
+    setInterval(updateFeed, 5000);
+}

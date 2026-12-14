@@ -1,0 +1,9 @@
+{% for p in posts %}
+  {% include "_post.html" %}
+{% else %}
+  <p class="muted">
+    Nothing yet.
+    <a href="{{ url_for('people') }}">Follow some people</a>
+    or post something.
+  </p>
+{% endfor %}
