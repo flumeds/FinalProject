@@ -1,6 +1,9 @@
-<article class="card post" id="post-{{ p.id }}" data-post-id="{{ p.id }}">
+<article class="card post" data-post-id="{{ p.id }}">
   <div class="meta post-top">
-    <div>
+    <div class="post-user">
+      {% set av = avatar_versions().get(p.user_id) %}
+      {% if av is not none %}<img class="avatar sm" src="{{ url_for('avatar', username=p.user.username) }}?v={{ av }}" alt="">
+      {% else %}<span class="avatar sm blank">{{ p.user.username[0]|upper }}</span>{% endif %}
       <a href="{{ url_for('profile', username=p.user.username) }}">
         <b>@{{ p.user.username }}</b>
       </a>
