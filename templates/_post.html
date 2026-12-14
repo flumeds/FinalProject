@@ -1,4 +1,4 @@
-<article class="card post" data-post-id="{{ p.id }}">
+<article class="card post" id="post-{{ p.id }}" data-post-id="{{ p.id }}">
   <div class="meta post-top">
     <div>
       <a href="{{ url_for('profile', username=p.user.username) }}">
@@ -76,13 +76,46 @@
         </p>
       {% endif %}
 
+      {% if p.media.rawg_id %}
+        <p class="muted">
+          Game information provided by
+          <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">
+            RAWG
+          </a>
+        </p>
+{% endif %}
+
     </div>
   </div>
+
+      <!-- RAWG community rating -->
+    {% if p.media.rawg_rating is not none %}
+      <p class="media-rating">
+        <strong>RAWG Rating:</strong>
+        {{ "%.1f"|format(p.media.rawg_rating) }}/5
+      </p>
+    {% endif %}
+
+    <!-- Gaming platforms -->
+    {% if p.media.platforms %}
+      <p class="media-platforms">
+        <strong>Platforms:</strong>
+        {{ p.media.platforms }}
+      </p>
+    {% endif %}
+
+    <!-- Game genres -->
+    {% if p.media.genres %}
+      <p class="media-genres">
+        <strong>Genres:</strong>
+        {{ p.media.genres }}
+      </p>
+    {% endif %}
 
   <!-- User's personal review -->
   {% if p.review %}
     <div class="post-review">
-      {% if p.media.tmdb_id %}
+      {% % if p.media.tmdb_id or p.media.rawg_id % %}
         <strong>Review</strong>
       {% endif %}
       <p>{{ p.review }}</p>

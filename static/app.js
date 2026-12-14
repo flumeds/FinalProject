@@ -98,7 +98,7 @@ const mediaResults = document.getElementById("media-results");
 const mediaPreview = document.getElementById("media-preview");
 const tmdbId = document.getElementById("tmdb-id");
 
-if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
+if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId) {
   let searchTimer;
   let searchVersion = 0;
 
@@ -113,12 +113,15 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
     mediaPreview.replaceChildren();
     mediaPreview.hidden = true;
     tmdbId.value = "";
+    rawgId.value = "";
   }
 
   // Check if the selected type supports TMDB
   function supportsSearch() {
     return mediaType.value === "movie" ||
-           mediaType.value === "show";
+           mediaType.value === "show" ||
+           mediaType.value === "game";
+}
   }
 
   // Reset search when media type changes
@@ -130,8 +133,10 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
     mediaTitle.value = "";
 
     mediaTitle.placeholder = supportsSearch()
-      ? "Search for a movie or TV show..."
-      : "Enter title...";
+      ? "Search for a video game..."
+      : supportsSearch()
+        ? "Search for a movie or TV show..."
+        : "Enter title...";
   });
 
   // Search while the user types
@@ -163,9 +168,11 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
     mediaResults.textContent = "Searching...";
 
     try {
-      const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`
-      );
+      const endpoint = type === "game"
+        ? `/api/games/search?q=${encodeURIComponent(query)}`
+        : `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`;
+
+      const response = await fetch(endpoint);
 
       if (!response.ok) {
         throw new Error("Search failed");
@@ -241,8 +248,12 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
     clearResults();
     clearPreview();
 
-    // Store selected TMDB ID
-    tmdbId.value = item.id;
+    // Store the selected API ID
+    if (item.type === "game") {
+        rawgId.value = item.id;
+    } else {
+        tmdbId.value = item.id;
+    }
 
     mediaPreview.hidden = false;
 
@@ -264,8 +275,9 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId) {
       : "Release date unavailable";
 
     const description = document.createElement("p");
-    description.textContent =
-      item.description || "No description available.";
+    description.textContent = item.type === "game"
+      ? `Platforms: ${item.platforms || "Unknown"}`
+      : item.description || "No description available.";
 
     info.appendChild(title);
     info.appendChild(release);
@@ -446,4 +458,32 @@ if (liveFeed) {
 
     // Check for updates every 5 seconds
     setInterval(updateFeed, 5000);
+}
+
+// ---------- Notification badge ----------
+
+const notifBadge = document.getElementById("notif-badge");
+
+if (notifBadge) {
+    async function refreshNotifBadge() {
+        if (document.hidden) return;
+
+        try {
+            const response = await fetch("/api/notifications/count", {
+                cache: "no-store"
+            });
+
+            if (!response.ok || response.redirected) return;
+
+            const data = await response.json();
+
+            notifBadge.textContent = data.count;
+            notifBadge.hidden = data.count === 0;
+        } catch (error) {
+            console.error("Unable to update notifications:", error);
+        }
+    }
+
+    // Check for new activity every 15 seconds
+    setInterval(refreshNotifBadge, 15000);
 }

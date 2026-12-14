@@ -5,34 +5,41 @@ with app.app_context():
 
     # Make sure we are updating SQLite only
     if db.engine.dialect.name != "sqlite":
-        raise RuntimeError("Expected a SQLite database")
+        raise RuntimeError("This script is for SQLite only.")
 
-    # Get existing columns
     inspector = inspect(db.engine)
+
     existing_columns = {
         column["name"]
         for column in inspector.get_columns("media_item")
     }
 
-    # New TMDB columns
     new_columns = {
         "tmdb_id": "INTEGER",
         "poster": "VARCHAR(500)",
         "description": "TEXT",
         "release_date": "VARCHAR(20)",
-        "tmdb_rating": "FLOAT"
+        "tmdb_rating": "FLOAT",
+        "rawg_id": "INTEGER",
+        "rawg_rating": "FLOAT",
+        "platforms": "TEXT",
+        "genres": "TEXT"
     }
 
-    # Add missing columns
     with db.engine.begin() as connection:
-        for name, data_type in new_columns.items():
+        for name, column_type in new_columns.items():
+
             if name not in existing_columns:
-                connection.execute(text(
-                    f"ALTER TABLE media_item "
-                    f"ADD COLUMN {name} {data_type}"
-                ))
-                print(f"Added: {name}")
+                connection.execute(
+                    text(
+                        f"ALTER TABLE media_item "
+                        f"ADD COLUMN {name} {column_type}"
+                    )
+                )
+
+                print(f"Added column: {name}")
+
             else:
-                print(f"Already exists: {name}")
+                print(f"Column already exists: {name}")
 
     print("Database updated successfully!")
