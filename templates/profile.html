@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="card">
-div class="profilehead">
+<div class="profilehead">
     {% if prof and prof.avatar %}
       <img class="avatar" src="{{ url_for('avatar', username=u.username) }}?v={{ prof.updated.timestamp()|int }}" alt="@{{ u.username }}">
           {% else %}
