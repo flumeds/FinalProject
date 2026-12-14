@@ -866,6 +866,8 @@ def create_reply(post_id):
     post = db.session.get(Post, post_id) or abort(404)
     body = " ".join(request.form.get("body", "").split())[:400]
     if not body:
+        if request.headers.get("X-Requested-With") == "fetch":
+            return "Reply cannot be empty.", 400
         flash("Reply cannot be empty.")
         return redirect(request.referrer or url_for("feed"))
     reply = Reply(user_id=me.id, post_id=post.id, body=body)
@@ -873,6 +875,11 @@ def create_reply(post_id):
     db.session.flush()  # get reply.id
     notify(post.user_id, me.id, "reply", post_id=post.id, reply_id=reply.id)
     db.session.commit()
+
+    # AJAX request: send back the updated post instead of redirecting
+    if request.headers.get("X-Requested-With") == "fetch":
+        return render_template("_post.html", p=post)
+
     return redirect(request.referrer or url_for("feed"))
 
 @app.route("/reply/<int:reply_id>/delete", methods=["POST"])
