@@ -448,6 +448,26 @@ if (liveFeed) {
                         newToggle.textContent = "Hide replies";
                     }
 
+                    // Preserve expanded media descriptions
+                    const oldDescriptionToggle = oldPost.querySelector(
+                        "[data-toggle-description]"
+                    );
+
+                    const newDescriptionToggle = newPost.querySelector(
+                        "[data-toggle-description]"
+                    );
+
+                    if (
+                        oldDescriptionToggle?.getAttribute("aria-expanded") === "true"
+                        && newDescriptionToggle
+                    ) {
+                        newPost.querySelector("[data-description-short]").hidden = true;
+                        newPost.querySelector("[data-description-full]").hidden = false;
+
+                        newDescriptionToggle.setAttribute("aria-expanded", "true");
+                        newDescriptionToggle.textContent = "Show less";
+                    }
+
                     // Replace only if the content changed
                     if (oldPost.outerHTML !== newPost.outerHTML) {
                         oldPost.replaceWith(newPost);
@@ -769,3 +789,25 @@ if (themeToggle) {
         applyTheme(newTheme);
     });
 }
+
+// Expand and collapse media descriptions
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-toggle-description]");
+
+    if (!button) return;
+
+    const wrapper = button.closest(".description-wrap");
+
+    const shortDescription = wrapper.querySelector("[data-description-short]");
+    const fullDescription = wrapper.querySelector("[data-description-full]");
+
+    if (!shortDescription || !fullDescription) return;
+
+    const expanded = button.getAttribute("aria-expanded") === "true";
+
+    shortDescription.hidden = !expanded;
+    fullDescription.hidden = expanded;
+
+    button.setAttribute("aria-expanded", String(!expanded));
+    button.textContent = expanded ? "Read more" : "Show less";
+});

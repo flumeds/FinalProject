@@ -72,11 +72,37 @@
         </p>
       {% endif %}
 
-      <!-- Movie description -->
+      <!-- Collapsible media description -->
       {% if p.media.description %}
-        <p class="media-description">
-          {{ p.media.description }}
-        </p>
+        <div class="description-wrap">
+
+          {% if p.media.description|length > 250 %}
+
+            <p class="media-description" data-description-short>
+              {{ p.media.description[:250] }}...
+            </p>
+
+            <p class="media-description" data-description-full hidden>
+              {{ p.media.description }}
+            </p>
+
+            <button
+              type="button"
+              class="toggle-description"
+              data-toggle-description
+              aria-expanded="false">
+              Read more
+            </button>
+
+          {% else %}
+
+            <p class="media-description">
+              {{ p.media.description }}
+            </p>
+
+          {% endif %}
+
+        </div>
       {% endif %}
 
       {% if p.media.google_books_id %}

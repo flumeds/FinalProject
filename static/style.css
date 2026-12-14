@@ -944,3 +944,40 @@ body.has-sidebar {
 .nav-sidebar a.active svg {
   stroke-width: 2.2;
 }
+
+/* Collapsible media descriptions */
+.description-wrap {
+  margin-top: 12px;
+}
+
+.description-wrap .media-description {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Hide collapsed descriptions */
+.description-wrap [hidden] {
+  display: none;
+}
+
+/* Read more / Show less button */
+button.toggle-description {
+  display: inline-block;
+  background: transparent;
+  color: var(--accent);
+  padding: .35rem 0;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.toggle-description:hover {
+  text-decoration: underline;
+}
+
+/* Dark mode support */
+[data-theme="dark"] button.toggle-description {
+  background: transparent;
+  color: var(--accent);
+}
