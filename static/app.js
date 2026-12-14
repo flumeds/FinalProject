@@ -97,6 +97,7 @@ const mediaTitle = document.getElementById("media-title");
 const mediaResults = document.getElementById("media-results");
 const mediaPreview = document.getElementById("media-preview");
 const tmdbId = document.getElementById("tmdb-id");
+const rawgId = document.getElementById("rawg-id");
 
 if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId) {
   let searchTimer;
