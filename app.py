@@ -51,6 +51,12 @@ class MediaItem(db.Model):
     release_date = db.Column(db.String(20), nullable=True)
     tmdb_rating = db.Column(db.Float, nullable=True)
 
+    # RAWG video game information
+    rawg_id = db.Column(db.Integer, nullable=True)
+    rawg_rating = db.Column(db.Float, nullable=True)
+    platforms = db.Column(db.Text, nullable=True)
+    genres = db.Column(db.Text, nullable=True)
+
     __table_args__ = (
         db.UniqueConstraint("title_key", "type"),
     )
@@ -81,6 +87,11 @@ class Post(db.Model):
         order_by="Reply.created.asc()",
         cascade="all, delete-orphan",
     )
+    notifications = db.relationship(
+        "Notification",
+        back_populates="post",
+        cascade="all, delete-orphan",
+    )
 
 
 class Follow(db.Model):
@@ -96,6 +107,20 @@ class Like(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=False)
     created = db.Column(db.DateTime, default=datetime.utcnow)
     __table_args__ = (db.UniqueConstraint("user_id", "post_id"),)
+
+
+class Notification(db.Model):
+    """Activity on my account: someone liked/replied to my post or followed me."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)   # who is notified
+    actor_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)              # who did it
+    kind = db.Column(db.String(10), nullable=False)                                         # like / reply / follow
+    post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=True)
+    reply_id = db.Column(db.Integer, nullable=True)
+    is_read = db.Column(db.Boolean, default=False, nullable=False)
+    created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    actor = db.relationship("User", foreign_keys=[actor_id])
+    post = db.relationship("Post", back_populates="notifications")
 
 
 # ---------- helpers ----------
@@ -117,9 +142,26 @@ def login_required(f):
 def inject():
     me = current_user()
     liked = set()
+    unread = 0
     if me:
         liked = {l.post_id for l in Like.query.filter_by(user_id=me.id)}
-    return dict(me=me, liked_ids=liked, TYPES=TYPES, STATUSES=STATUSES)
+        unread = Notification.query.filter_by(user_id=me.id, is_read=False).count()
+    return dict(me=me, liked_ids=liked, unread_count=unread,
+                TYPES=TYPES, STATUSES=STATUSES)
+
+
+def notify(user_id, actor_id, kind, post_id=None, reply_id=None):
+    """Queue a notification (never for your own actions). Caller commits."""
+    if user_id == actor_id:
+        return
+    db.session.add(Notification(user_id=user_id, actor_id=actor_id, kind=kind,
+                                post_id=post_id, reply_id=reply_id))
+
+
+def unnotify(user_id, actor_id, kind, post_id=None):
+    """Remove a notification when the action is undone (unlike, unfollow)."""
+    Notification.query.filter_by(user_id=user_id, actor_id=actor_id,
+                                kind=kind, post_id=post_id).delete()
 
 
 def get_or_create_media(title, mtype):
@@ -188,6 +230,58 @@ def save_tmdb_information(item, tmdb_id):
 
     except requests.RequestException:
         app.logger.exception("Unable to retrieve TMDB details")
+        return False
+
+def save_rawg_information(item, rawg_id):
+
+    if item.type != "game":
+        return False
+
+    if not RAWG_API_KEY:
+        return False
+
+    try:
+        response = requests.get(
+            f"{RAWG_BASE_URL}/games/{rawg_id}",
+            params={"key": RAWG_API_KEY},
+            timeout=10
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+        # Verify that the selected game matches the title
+        official_title = data.get("name")
+
+        if not official_title or (
+            " ".join(official_title.split()).lower()
+            != item.title_key
+        ):
+            return False
+
+        # Save game information
+        item.rawg_id = data["id"]
+        item.poster = data.get("background_image")
+        item.description = data.get("description_raw") or ""
+        item.release_date = data.get("released") or ""
+        item.rawg_rating = data.get("rating")
+
+        # Save supported platforms
+        item.platforms = ", ".join(
+            p["platform"]["name"]
+            for p in (data.get("platforms") or [])
+        )
+
+        # Save game genres
+        item.genres = ", ".join(
+            g["name"]
+            for g in (data.get("genres") or [])
+        )
+
+        return True
+
+    except requests.RequestException:
+        app.logger.warning("Unable to retrieve RAWG game details")
         return False
 
 
@@ -358,6 +452,59 @@ def search_media():
             "error": "Unable to retrieve media from TMDB."
         }), 502
 
+# ---------- RAWG Game API ----------
+@app.route("/api/games/search")
+@login_required
+def search_games():
+
+    query = request.args.get("q", "").strip()
+
+    if not query:
+        return jsonify([])
+
+    if not RAWG_API_KEY:
+        return jsonify({"error": "RAWG API key missing"}), 500
+
+    try:
+        response = requests.get(
+            f"{RAWG_BASE_URL}/games",
+            params={
+                "key": RAWG_API_KEY,
+                "search": query,
+                "page_size": 10
+            },
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        results = []
+
+        for game in response.json().get("results", []):
+
+            results.append({
+                "id": game["id"],
+                "title": game.get("name"),
+                "poster": game.get("background_image"),
+                "release_date": game.get("released") or "",
+                "rating": game.get("rating", 0),
+                "platforms": ", ".join(
+                    p["platform"]["name"]
+                    for p in (game.get("platforms") or [])
+                ),
+                "genres": ", ".join(
+                    g["name"]
+                    for g in (game.get("genres") or [])
+                ),
+                "type": "game"
+            })
+
+        return jsonify(results)
+
+    except requests.RequestException:
+        return jsonify({
+            "error": "Unable to retrieve games from RAWG."
+        }), 502
 
 # ---------- feed & posting ----------
 # ---------- feed & posting ----------
@@ -428,6 +575,7 @@ def create_post():
 
     # Get selected TMDB ID
     tmdb_id = request.form.get("tmdb_id", type=int)
+    rawg_id = request.form.get("rawg_id", type=int)
 
     # Find or create the media item
     item = get_or_create_media(title, mtype)
@@ -441,6 +589,17 @@ def create_post():
             db.session.rollback()
             flash("A different movie with this title already exists.")
             return redirect(url_for("feed"))
+
+    # Save video game information
+    if rawg_id and rawg_id > 0 and mtype == "game":
+        if item.rawg_id is None:
+            if not save_rawg_information(item, rawg_id):
+                flash("Post saved, but game details were unavailable.")
+
+    elif item.rawg_id != rawg_id:
+        db.session.rollback()
+        flash("A different game with this title already exists.")
+        return redirect(url_for("feed"))
 
     # Create the user's post
     db.session.add(
@@ -501,9 +660,11 @@ def like(post_id):
     existing = Like.query.filter_by(user_id=me.id, post_id=p.id).first()
     if existing:
         db.session.delete(existing)
+        unnotify(p.user_id, me.id, "like", post_id=p.id)
         liked = False
     else:
         db.session.add(Like(user_id=me.id, post_id=p.id))
+        notify(p.user_id, me.id, "like", post_id=p.id)
         liked = True
     db.session.commit()
     return jsonify(liked=liked, count=Like.query.filter_by(post_id=p.id).count())
@@ -518,7 +679,10 @@ def create_reply(post_id):
     if not body:
         flash("Reply cannot be empty.")
         return redirect(request.referrer or url_for("feed"))
-    db.session.add(Reply(user_id=me.id, post_id=post.id, body=body))
+    reply = Reply(user_id=me.id, post_id=post.id, body=body)
+    db.session.add(reply)
+    db.session.flush()  # get reply.id
+    notify(post.user_id, me.id, "reply", post_id=post.id, reply_id=reply.id)
     db.session.commit()
     return redirect(request.referrer or url_for("feed"))
 
@@ -529,6 +693,7 @@ def delete_reply(reply_id):
     reply = db.session.get(Reply, reply_id) or abort(404)
     if reply.user_id != current_user().id:
         abort(403)
+    Notification.query.filter_by(reply_id=reply.id).delete()
     db.session.delete(reply)
     db.session.commit()
     return redirect(request.referrer or url_for("feed"))
@@ -572,6 +737,7 @@ def follow(username):
     u = User.query.filter_by(username=username).first() or abort(404)
     if u.id != me.id and not Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first():
         db.session.add(Follow(follower_id=me.id, followed_id=u.id))
+        notify(u.id, me.id, "follow")
         db.session.commit()
     return redirect(_safe_next_url(url_for("people")))
 
@@ -584,6 +750,7 @@ def unfollow(username):
     f = Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first()
     if f:
         db.session.delete(f)
+        unnotify(u.id, me.id, "follow")
         db.session.commit()
     return redirect(_safe_next_url(url_for("people")))
 
@@ -595,6 +762,35 @@ def people():
     following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
     users = User.query.filter(User.id != me.id).order_by(User.username).all()
     return render_template("people.html", users=users, following=following)
+
+
+# ---------- notifications ----------
+@app.route("/notifications")
+@login_required
+def notifications():
+    me = current_user()
+    items = (Notification.query.filter_by(user_id=me.id)
+             .order_by(Notification.created.desc()).limit(50).all())
+    unread_ids = {n.id for n in items if not n.is_read}
+    reply_ids = [n.reply_id for n in items if n.reply_id]
+    replies = ({r.id: r for r in Reply.query.filter(Reply.id.in_(reply_ids))}
+               if reply_ids else {})
+
+    # Mark everything as read, then render in the same transaction so the
+    # nav badge on this page already shows 0. Commit after rendering.
+    Notification.query.filter_by(user_id=me.id, is_read=False).update(
+        {"is_read": True}, synchronize_session=False)
+    html = render_template("notifications.html", items=items,
+                           unread_ids=unread_ids, replies=replies)
+    db.session.commit()
+    return html
+
+
+@app.route("/api/notifications/count")
+@login_required
+def notifications_count():
+    n = Notification.query.filter_by(user_id=current_user().id, is_read=False).count()
+    return jsonify(count=n), 200, {"Cache-Control": "no-store"}
 
 
 # ---------- media pages & trending ----------
