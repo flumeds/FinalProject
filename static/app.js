@@ -285,7 +285,7 @@ if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId)
 
     mediaPreview.appendChild(info);
   }
-}
+
 
 // Expand and collapse additional replies
 document.addEventListener("click", (e) => {

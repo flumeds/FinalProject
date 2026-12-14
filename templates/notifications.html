@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Notifications</h2>
+
+{% for n in items %}
+  {% set who %}<a href="{{ url_for('profile', username=n.actor.username) }}"><b>@{{ n.actor.username }}</b></a>{% endset %}
+  {% if n.post %}
+    {% set post_link %}<a href="{{ url_for('profile', username=me.username, _anchor='post-' ~ n.post_id) }}">{{ n.post.media.title }}</a>{% endset %}
+  {% endif %}
+
+  <div class="card notif {{ 'unread' if n.id in unread_ids }}">
+    <p>
+      {% if n.kind == "like" %}
+        {{ who }} liked your post about {{ post_link }}
+      {% elif n.kind == "reply" %}
+        {{ who }} replied to your post about {{ post_link }}
+      {% elif n.kind == "follow" %}
+        {{ who }} started following you
+      {% endif %}
+      <span class="muted">· {{ n.created.strftime("%b %d, %H:%M") }} UTC</span>
+    </p>
+
+    {% if n.kind == "reply" and replies.get(n.reply_id) %}
+      <p class="notif-quote">{{ replies[n.reply_id].body }}</p>
+    {% endif %}
+  </div>
+{% else %}
+  <p class="muted">No activity yet. Likes, replies and new followers will show up here.</p>
+{% endfor %}
+{% endblock %}

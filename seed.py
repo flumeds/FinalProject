@@ -47,3 +47,6 @@ with app.app_context():
                 db.session.add(Like(user_id=users[liker].id, post_id=p.id))
     db.session.commit()
     print("Seeded. Log in as alice / password123 (also bob, carol, dave).")
+
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
