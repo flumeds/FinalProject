@@ -90,203 +90,239 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-// Movie API
-// TMDB movie and TV show search
+// Media API search - TMDB, RAWG and Google Books
 const mediaType = document.getElementById("media-type");
 const mediaTitle = document.getElementById("media-title");
 const mediaResults = document.getElementById("media-results");
 const mediaPreview = document.getElementById("media-preview");
 const tmdbId = document.getElementById("tmdb-id");
 const rawgId = document.getElementById("rawg-id");
+const googleBooksId = document.getElementById("google-books-id");
 
-if (mediaType && mediaTitle && mediaResults && mediaPreview && tmdbId && rawgId) {
-  let searchTimer;
-  let searchVersion = 0;
+if (
+    mediaType &&
+    mediaTitle &&
+    mediaResults &&
+    mediaPreview &&
+    tmdbId &&
+    rawgId &&
+    googleBooksId
+) {
+    let searchTimer;
+    let searchVersion = 0;
 
-  // Clear previous search results
-  function clearResults() {
-    mediaResults.replaceChildren();
-    mediaResults.hidden = true;
-  }
-
-  // Clear the selected movie preview
-  function clearPreview() {
-    mediaPreview.replaceChildren();
-    mediaPreview.hidden = true;
-    tmdbId.value = "";
-    rawgId.value = "";
-  }
-
-  // Check if the selected type supports TMDB
-  function supportsSearch() {
-    return mediaType.value === "movie" ||
-           mediaType.value === "show" ||
-           mediaType.value === "game";
-}
-  
-
-  // Reset search when media type changes
-  mediaType.addEventListener("change", () => {
-    clearTimeout(searchTimer);
-    searchVersion++;
-    clearResults();
-    clearPreview();
-    mediaTitle.value = "";
-
-    mediaTitle.placeholder = supportsSearch()
-      mediaTitle.placeholder = mediaType.value === "game"
-        ? "Search for a video game..."
-        : supportsSearch()
-            ? "Search for a movie or TV show..."
-            : "Enter title...";
-  });
-
-  // Search while the user types
-  mediaTitle.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchVersion++;
-
-    clearResults();
-    clearPreview();
-
-    const query = mediaTitle.value.trim();
-
-    if (!supportsSearch() || query.length < 2) {
-      return;
+    function clearResults() {
+        mediaResults.replaceChildren();
+        mediaResults.hidden = true;
     }
 
-    const version = searchVersion;
-    const type = mediaType.value;
+    function clearPreview() {
+        mediaPreview.replaceChildren();
+        mediaPreview.hidden = true;
 
-    // Wait before sending an API request
-    searchTimer = setTimeout(() => {
-      searchMedia(query, type, version);
-    }, 400);
-  });
+        tmdbId.value = "";
+        rawgId.value = "";
+        googleBooksId.value = "";
+    }
 
-  // Request results from the Flask backend
-  async function searchMedia(query, type, version) {
-    mediaResults.hidden = false;
-    mediaResults.textContent = "Searching...";
+    function supportsSearch() {
+        return mediaType.value === "movie" ||
+               mediaType.value === "show" ||
+               mediaType.value === "game" ||
+               mediaType.value === "book";
+    }
 
-    try {
-      const endpoint = type === "game"
-        ? `/api/games/search?q=${encodeURIComponent(query)}`
-        : `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`;
+    // Change media type
+    mediaType.addEventListener("change", () => {
+        clearTimeout(searchTimer);
+        searchVersion++;
 
-      const response = await fetch(endpoint);
+        clearResults();
+        clearPreview();
 
-      if (!response.ok) {
-        throw new Error("Search failed");
-      }
+        mediaTitle.value = "";
 
-      const results = await response.json();
+        if (mediaType.value === "game") {
+            mediaTitle.placeholder = "Search for a video game...";
+        } else if (mediaType.value === "book") {
+            mediaTitle.placeholder = "Search for a book...";
+        } else if (supportsSearch()) {
+            mediaTitle.placeholder = "Search for a movie or TV show...";
+        } else {
+            mediaTitle.placeholder = "Enter title...";
+        }
+    });
 
-      // Ignore outdated search responses
-      if (version !== searchVersion) return;
+    // Search when the user types
+    mediaTitle.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchVersion++;
 
-      mediaResults.replaceChildren();
+        clearResults();
+        clearPreview();
 
-      if (results.length === 0) {
-        mediaResults.textContent = "No results found.";
-        return;
-      }
+        const query = mediaTitle.value.trim();
 
-      results.forEach(item => {
-        const result = document.createElement("button");
+        if (!supportsSearch() || query.length < 2) return;
 
-        result.type = "button";
-        result.className = "media-result";
+        const version = searchVersion;
+        const type = mediaType.value;
 
-        // Movie poster
-        if (item.poster) {
-          const poster = document.createElement("img");
-          poster.src = item.poster;
-          poster.alt = item.title;
-          result.appendChild(poster);
+        searchTimer = setTimeout(() => {
+            searchMedia(query, type, version);
+        }, 400);
+    });
+
+    // Retrieve search results
+    async function searchMedia(query, type, version) {
+        mediaResults.hidden = false;
+        mediaResults.textContent = "Searching...";
+
+        try {
+            let endpoint;
+
+            if (type === "game") {
+                endpoint = `/api/games/search?q=${encodeURIComponent(query)}`;
+            } else if (type === "book") {
+                endpoint = `/api/books/search?q=${encodeURIComponent(query)}`;
+            } else {
+                endpoint = `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`;
+            }
+
+            const response = await fetch(endpoint);
+
+            if (!response.ok) {
+                throw new Error("Search failed");
+            }
+
+            const results = await response.json();
+
+            if (version !== searchVersion) return;
+
+            mediaResults.replaceChildren();
+
+            if (results.length === 0) {
+                mediaResults.textContent = "No results found.";
+                return;
+            }
+
+            results.forEach(item => {
+                const result = document.createElement("button");
+
+                result.type = "button";
+                result.className = "media-result";
+
+                if (item.poster) {
+                    const poster = document.createElement("img");
+                    poster.src = item.poster;
+                    poster.alt = item.title;
+                    result.appendChild(poster);
+                }
+
+                const info = document.createElement("div");
+                info.className = "media-result-info";
+
+                const title = document.createElement("strong");
+                title.textContent = item.title;
+
+                const year = document.createElement("small");
+                year.textContent = item.release_date
+                    ? item.release_date.slice(0, 4)
+                    : "Unknown release date";
+
+                info.appendChild(title);
+                info.appendChild(year);
+
+                // Display authors for books
+                if (item.type === "book" && item.authors) {
+                    const authors = document.createElement("small");
+                    authors.textContent = item.authors;
+                    info.appendChild(authors);
+                }
+
+                result.appendChild(info);
+
+                result.addEventListener("click", () => {
+                    selectMedia(item);
+                });
+
+                mediaResults.appendChild(result);
+            });
+
+        } catch (error) {
+            if (version !== searchVersion) return;
+
+            mediaResults.textContent =
+                "Search unavailable. You can enter the title manually.";
+
+            console.error(error);
+        }
+    }
+
+    // Select a media item
+    function selectMedia(item) {
+        clearTimeout(searchTimer);
+        searchVersion++;
+
+        mediaTitle.value = item.title;
+
+        clearResults();
+        clearPreview();
+
+        // Store the correct API ID
+        if (item.type === "game") {
+            rawgId.value = item.id;
+        } else if (item.type === "book") {
+            googleBooksId.value = item.id;
+        } else {
+            tmdbId.value = item.id;
         }
 
-        // Movie information
-        const info = document.createElement("div");
-        info.className = "media-result-info";
+        mediaPreview.hidden = false;
 
-        const title = document.createElement("strong");
+        if (item.poster) {
+            const poster = document.createElement("img");
+            poster.src = item.poster;
+            poster.alt = item.title;
+            mediaPreview.appendChild(poster);
+        }
+
+        const info = document.createElement("div");
+
+        const title = document.createElement("h3");
         title.textContent = item.title;
 
-        const year = document.createElement("small");
-        year.textContent = item.release_date
-          ? item.release_date.slice(0, 4)
-          : "Unknown release date";
+        const release = document.createElement("p");
+        release.textContent = item.release_date
+            ? `${item.type === "book" ? "Published" : "Released"}: ${item.release_date}`
+            : "Release date unavailable";
+
+        const description = document.createElement("p");
+
+        if (item.type === "game") {
+            description.textContent =
+                `Platforms: ${item.platforms || "Unknown"}`;
+        } else if (item.type === "book") {
+            description.textContent =
+                `Authors: ${item.authors || "Unknown"}`;
+        } else {
+            description.textContent =
+                item.description || "No description available.";
+        }
 
         info.appendChild(title);
-        info.appendChild(year);
-        result.appendChild(info);
+        info.appendChild(release);
+        info.appendChild(description);
 
-        // Select a movie or show
-        result.addEventListener("click", () => {
-          selectMedia(item);
-        });
+        // Display page count for books
+        if (item.type === "book" && item.page_count) {
+            const pages = document.createElement("p");
+            pages.textContent = `Pages: ${item.page_count}`;
+            info.appendChild(pages);
+        }
 
-        mediaResults.appendChild(result);
-      });
-
-    } catch (error) {
-      if (version !== searchVersion) return;
-
-      mediaResults.textContent =
-        "Search unavailable. You can enter the title manually.";
-
-      console.error(error);
+        mediaPreview.appendChild(info);
     }
-  }
-
-  // Display the selected movie or TV show
-  function selectMedia(item) {
-    clearTimeout(searchTimer);
-    searchVersion++;
-
-    mediaTitle.value = item.title;
-
-    clearResults();
-    clearPreview();
-
-    // Store the selected API ID
-    if (item.type === "game") {
-        rawgId.value = item.id;
-    } else {
-        tmdbId.value = item.id;
-    }
-
-    mediaPreview.hidden = false;
-
-    if (item.poster) {
-      const poster = document.createElement("img");
-      poster.src = item.poster;
-      poster.alt = item.title;
-      mediaPreview.appendChild(poster);
-    }
-
-    const info = document.createElement("div");
-
-    const title = document.createElement("h3");
-    title.textContent = item.title;
-
-    const release = document.createElement("p");
-    release.textContent = item.release_date
-      ? `Released: ${item.release_date}`
-      : "Release date unavailable";
-
-    const description = document.createElement("p");
-    description.textContent = item.type === "game"
-      ? `Platforms: ${item.platforms || "Unknown"}`
-      : item.description || "No description available.";
-
-    info.appendChild(title);
-    info.appendChild(release);
-    info.appendChild(description);
-
-    mediaPreview.appendChild(info);
-  }
 }
 
 

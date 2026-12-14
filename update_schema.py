@@ -23,7 +23,11 @@ with app.app_context():
         "rawg_id": "INTEGER",
         "rawg_rating": "FLOAT",
         "platforms": "TEXT",
-        "genres": "TEXT"
+        "genres": "TEXT",
+        "google_books_id": "VARCHAR(100)",
+        "book_rating": "FLOAT",
+        "authors": "TEXT",
+        "page_count": "INTEGER",
     }
 
     with db.engine.begin() as connection:

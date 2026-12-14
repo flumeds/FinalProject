@@ -76,6 +76,17 @@
         </p>
       {% endif %}
 
+      {% if p.media.google_books_id %}
+        <p class="muted">
+            Book information provided by
+            <a href="https://books.google.com/books?id={{ p.media.google_books_id }}"
+              target="_blank"
+              rel="noopener noreferrer">
+                Google Books
+            </a>
+        </p>
+    {% endif %}
+
       {% if p.media.rawg_id %}
         <p class="muted">
           Game information provided by
@@ -94,6 +105,32 @@
         <strong>RAWG Rating:</strong>
         {{ "%.1f"|format(p.media.rawg_rating) }}/5
       </p>
+    {% endif %}
+
+        <!-- Google Books information -->
+    {% if p.media.google_books_id %}
+
+        {% if p.media.book_rating is not none %}
+            <p class="media-rating">
+                <strong>Google Books Rating:</strong>
+                {{ "%.1f"|format(p.media.book_rating) }}/5
+            </p>
+        {% endif %}
+
+        {% if p.media.authors %}
+            <p class="media-rating">
+                <strong>Authors:</strong>
+                {{ p.media.authors }}
+            </p>
+        {% endif %}
+
+        {% if p.media.page_count %}
+            <p class="media-rating">
+                <strong>Pages:</strong>
+                {{ p.media.page_count }}
+            </p>
+        {% endif %}
+
     {% endif %}
 
     <!-- Gaming platforms -->
@@ -115,7 +152,7 @@
   <!-- User's personal review -->
   {% if p.review %}
     <div class="post-review">
-      {%if p.media.tmdb_id or p.media.rawg_id%}
+      {% if p.media.tmdb_id or p.media.rawg_id %}
         <strong>Review</strong>
       {% endif %}
       <p>{{ p.review }}</p>
