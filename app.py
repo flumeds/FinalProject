@@ -867,7 +867,6 @@ def create_reply(post_id):
     db.session.commit()
     return redirect(request.referrer or url_for("feed"))
 
-
 @app.route("/reply/<int:reply_id>/delete", methods=["POST"])
 @login_required
 def delete_reply(reply_id):

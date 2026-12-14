@@ -73,15 +73,7 @@
 
 <!-- AJAX live feed container -->
 <div id="live-feed">
-  {% for p in posts %}
-    {% include "_feed_posts.html" %}
-  {% else %}
-    <p class="muted">
-      Nothing yet.
-      <a href="{{ url_for('people') }}">Follow some people</a>
-      or post something.
-    </p>
-  {% endfor %}
+  {% include "_feed_posts.html" %}
 </div>
 
 {% endblock %}
