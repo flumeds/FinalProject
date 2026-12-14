@@ -37,16 +37,33 @@ document.addEventListener("click", async (e) => {
   const likeBtn = e.target.closest("button.like");
   if (likeBtn) {
     likeBtn.disabled = true;
+
     try {
-      const res = await fetch(`/post/${likeBtn.dataset.id}/like`, { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        likeBtn.classList.toggle("on", data.liked);
-        likeBtn.querySelector("span").textContent = data.count;
-      }
+        const res = await fetch(
+            `/post/${likeBtn.dataset.id}/like`,
+            { method: "POST" }
+        );
+
+        if (res.ok) {
+            const data = await res.json();
+
+            likeBtn.classList.toggle("on", data.liked);
+            likeBtn.querySelector("span").textContent = data.count;
+
+            showToast(
+                data.liked ? "Post liked!" : "Post unliked!",
+                "success"
+            );
+        } else {
+            showToast("Unable to update like.", "error");
+        }
+
+    } catch (error) {
+        showToast("Something went wrong. Please try again.", "error");
     } finally {
-      likeBtn.disabled = false;
+        likeBtn.disabled = false;
     }
+
     return;
   }
 
@@ -936,3 +953,41 @@ document.querySelectorAll("[data-fav-search]").forEach((input) => {
     }
   });
 });
+
+function showToast(message, category = "success") {
+    const container = document.getElementById("toast-container");
+
+    if (!container) return;
+
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${category}`;
+    toast.setAttribute("role", "status");
+
+    toast.innerHTML = `
+        <div class="toast-icon">
+            <i data-lucide="${category === "error" ? "alert-circle" : "check-circle"}"></i>
+        </div>
+        <div class="toast-content"></div>
+        <button type="button" class="toast-close" aria-label="Dismiss notification">
+            <i data-lucide="x"></i>
+        </button>
+        <div class="toast-progress"></div>
+    `;
+
+    toast.querySelector(".toast-content").textContent = message;
+
+    container.appendChild(toast);
+
+    if (window.lucide) {
+        lucide.createIcons();
+    }
+
+    const timer = setTimeout(() => {
+        dismissToast(toast);
+    }, 4000);
+
+    toast.querySelector(".toast-close").addEventListener("click", () => {
+        clearTimeout(timer);
+        dismissToast(toast);
+    });
+}

@@ -65,8 +65,35 @@
   {% endif %}
 </nav>
 <main>
-  {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
-  {% block content %}{% endblock %}
+  <!-- Toast notifications -->
+<div id="toast-container" aria-live="polite">
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+
+    <div class="toast toast-{{ category }}" role="status">
+
+      <div class="toast-icon">
+        <i data-lucide="{{ 'check-circle' if category == 'success' else 'alert-circle' if category in ['error', 'danger'] else 'info' }}"></i>
+      </div>
+
+      <div class="toast-content">
+        <span>{{ message }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="toast-close"
+        aria-label="Dismiss notification">
+        <i data-lucide="x"></i>
+      </button>
+
+      <div class="toast-progress"></div>
+
+    </div>
+
+  {% endfor %}
+
+</div>
 </main>
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 

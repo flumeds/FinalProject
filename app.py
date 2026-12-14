@@ -457,7 +457,7 @@ def register():
         elif len(password) < 8:
             flash("Password must be at least 8 characters.")
         elif User.query.filter(func.lower(User.username) == username.lower()).first():
-            flash("That username is taken.")
+            flash("That username is taken.", "error")
         else:
             u = User(username=username, password_hash=generate_password_hash(password))
             db.session.add(u)
@@ -477,7 +477,7 @@ def login():
         if u and check_password_hash(u.password_hash, request.form.get("password", "")):
             session["uid"] = u.id
             return redirect(url_for("feed"))
-        flash("Wrong username or password.")
+        flash("Wrong username or password.", "error")
     return render_template("auth.html", mode="login")
 
 
@@ -871,7 +871,7 @@ def create_reply(post_id):
     if not body:
         if request.headers.get("X-Requested-With") == "fetch":
             return "Reply cannot be empty.", 400
-        flash("Reply cannot be empty.")
+        flash("Reply cannot be empty.", "error")
         return redirect(request.referrer or url_for("feed"))
     reply = Reply(user_id=me.id, post_id=post.id, body=body)
     db.session.add(reply)
@@ -955,7 +955,7 @@ def edit_profile():
         if f and f.filename and not request.form.get("remove_avatar"):
             data = f.read(MAX_AVATAR + 1)
             if len(data) > MAX_AVATAR:
-                flash("Picture is too big (max 1 MB).")
+                flash("Picture is too big (max 1 MB).", "error")
                 return redirect(url_for("edit_profile"))
             mime = sniff_image(data)
             if not mime:
@@ -1001,7 +1001,7 @@ def edit_profile():
                 pos += 1
 
         db.session.commit()
-        flash("Profile saved.")
+        flash("Profile updated successfully!", "success")
         return redirect(url_for("profile", username=me.username))
     return render_template("edit_profile.html", prof=prof, favs=favorites_for(me.id),
                            FAV_SLOTS=FAV_SLOTS)
