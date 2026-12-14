@@ -702,7 +702,7 @@ if (notifList) {
     setInterval(refreshNotifList, 5000);
 }
 
-    // ---------- Reply without reloading the page ----------
+// ---------- Reply without reloading the page ----------
 
 document.addEventListener("submit", async (e) => {
     const form = e.target.closest("form.reply-form");
@@ -711,56 +711,84 @@ document.addEventListener("submit", async (e) => {
 
     e.preventDefault();
 
-    const input = form.querySelector("input[name=body]");
-    const button = form.querySelector("button");
+    const input = form.querySelector('input[name="body"]');
+    const gifInput = form.querySelector('input[name="gif_url"]');
+    const button = form.querySelector('button[type="submit"]')
+        || form.querySelector("button");
 
-    if (!input.value.trim()) return;
+    const body = input?.value.trim() || "";
+    const gifUrl = gifInput?.value.trim() || "";
 
+    // Allow text, GIFs, or both
+    if (!body && !gifUrl) return;
+
+    // Prevent duplicate submissions
+    if (form.dataset.submitting === "true") return;
+
+    form.dataset.submitting = "true";
     button.disabled = true;
 
-    let response;
-
     try {
-        response = await fetch(form.action, {
+        const response = await fetch(form.action, {
             method: "POST",
             body: new FormData(form),
-            headers: { "X-Requested-With": "fetch" }
+            headers: {
+                "X-Requested-With": "fetch"
+            }
         });
+
+        if (!response.ok) {
+            throw new Error("Unable to submit reply.");
+        }
+
+        // Handle Flask redirects without submitting again
+        if (response.redirected) {
+            window.location.assign(response.url);
+            return;
+        }
+
+        const temporary = document.createElement("div");
+        temporary.innerHTML = await response.text();
+
+        const oldPost = form.closest("[data-post-id]");
+
+        const newPost = [...temporary.querySelectorAll("[data-post-id]")]
+            .find(post => post.dataset.postId === oldPost?.dataset.postId);
+
+        if (!newPost || !oldPost) {
+            window.location.reload();
+            return;
+        }
+
+        // Show all replies
+        const toggle = newPost.querySelector("[data-toggle-replies]");
+
+        if (toggle) {
+            newPost.querySelectorAll("[data-extra-reply]")
+                .forEach(reply => {
+                    reply.hidden = false;
+                });
+
+            toggle.setAttribute("aria-expanded", "true");
+            toggle.textContent = "Hide replies";
+        }
+
+        oldPost.replaceWith(newPost);
+
+        showToast("Reply posted successfully!", "success");
+
     } catch (error) {
-        response = null;
+        console.error("Reply error:", error);
+
+        showToast(
+            "Unable to confirm reply. Refresh before trying again.",
+            "error"
+        );
+
+    } finally {
+        form.dataset.submitting = "false";
+        button.disabled = false;
     }
-
-    // Network error, logged out, or server error: fall back to a normal submit
-    if (!response || !response.ok || response.redirected) {
-        form.submit();
-        return;
-    }
-
-    // Replace the post with the updated version from the server
-    const temporary = document.createElement("div");
-    temporary.innerHTML = await response.text();
-
-    const newPost = temporary.querySelector("[data-post-id]");
-    const oldPost = form.closest("[data-post-id]");
-
-    if (!newPost || !oldPost) {
-        form.submit();
-        return;
-    }
-
-    // Show all replies so the new one is visible
-    const toggle = newPost.querySelector("[data-toggle-replies]");
-
-    if (toggle) {
-        newPost.querySelectorAll("[data-extra-reply]").forEach(reply => {
-            reply.hidden = false;
-        });
-
-        toggle.setAttribute("aria-expanded", "true");
-        toggle.textContent = "Hide replies";
-    }
-
-    oldPost.replaceWith(newPost);
 });
 
 
