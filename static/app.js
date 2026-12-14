@@ -811,3 +811,128 @@ document.addEventListener("click", (event) => {
     button.setAttribute("aria-expanded", String(!expanded));
     button.textContent = expanded ? "Read more" : "Show less";
 });
+
+// ---------- Toast Notifications ----------
+
+function dismissToast(toast) {
+    if (toast.classList.contains("removing")) return;
+
+    toast.classList.add("removing");
+
+    setTimeout(() => {
+        toast.remove();
+    }, 300);
+}
+
+// Initialize existing Flask toast notifications
+document.querySelectorAll("#toast-container .toast").forEach(toast => {
+
+    // Automatically dismiss after 4 seconds
+    const timer = setTimeout(() => {
+        dismissToast(toast);
+    }, 4000);
+
+    // Manual close button
+    const closeButton = toast.querySelector(".toast-close");
+
+    if (closeButton) {
+        closeButton.addEventListener("click", () => {
+            clearTimeout(timer);
+            dismissToast(toast);
+        });
+    }
+});
+
+// ---------- Favorites API Autocomplete (edit_profile.html) ----------
+document.querySelectorAll("[data-fav-search]").forEach((input) => {
+  const slot = input.closest(".fav-slot");
+  const hiddenId = slot.querySelector('input[type="hidden"]');
+  const resultsBox = slot.querySelector(".fav-results");
+  const type = input.dataset.mediaType;
+  let timer;
+  let version = 0;
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    version++;
+    hiddenId.value = ""; // clear stale API ID if user edits text manually
+    resultsBox.replaceChildren();
+    resultsBox.hidden = true;
+
+    const query = input.value.trim();
+    if (query.length < 2) return;
+
+    const currentVersion = version;
+    timer = setTimeout(async () => {
+      resultsBox.hidden = false;
+      resultsBox.textContent = "Searching...";
+
+      try {
+        let endpoint;
+        if (type === "game") {
+          endpoint = `/api/games/search?q=${encodeURIComponent(query)}`;
+        } else if (type === "book") {
+          endpoint = `/api/books/search?q=${encodeURIComponent(query)}`;
+        } else {
+          endpoint = `/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`;
+        }
+
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error("Search failed");
+        const items = await res.json();
+
+        if (currentVersion !== version) return;
+        resultsBox.replaceChildren();
+
+        if (!items.length) {
+          resultsBox.textContent = "No results found.";
+          return;
+        }
+
+        items.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "media-result";
+
+          if (item.poster) {
+            const img = document.createElement("img");
+            img.src = item.poster;
+            img.alt = item.title;
+            btn.appendChild(img);
+          }
+
+          const info = document.createElement("div");
+          info.className = "media-result-info";
+
+          const strong = document.createElement("strong");
+          strong.textContent = item.title;
+          info.appendChild(strong);
+
+          const meta = document.createElement("small");
+          meta.textContent = item.release_date ? item.release_date.slice(0, 4) : "";
+          info.appendChild(meta);
+
+          btn.appendChild(info);
+          btn.addEventListener("click", () => {
+            input.value = item.title;
+            hiddenId.value = item.id;
+            resultsBox.replaceChildren();
+            resultsBox.hidden = true;
+          });
+
+          resultsBox.appendChild(btn);
+        });
+      } catch (err) {
+        if (currentVersion !== version) return;
+        resultsBox.textContent = "Search unavailable.";
+      }
+    }, 350);
+  });
+
+  // Hide dropdown when clicking outside this slot
+  document.addEventListener("click", (e) => {
+    if (!slot.contains(e.target)) {
+      resultsBox.hidden = true;
+    }
+  });
+});

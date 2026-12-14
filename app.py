@@ -462,7 +462,8 @@ def register():
             u = User(username=username, password_hash=generate_password_hash(password))
             db.session.add(u)
             db.session.commit()
-            session["uid"] = u.id
+            session["uid"] = u.i
+            flash("Post created successfully!", "success")
             return redirect(url_for("feed"))
     return render_template("auth.html", mode="register")
 
@@ -827,6 +828,7 @@ def edit_post(post_id):
     p.rating = rating
     p.review = review
     db.session.commit()
+    flash("Post updated successfully!", "success")
     return redirect(request.referrer or url_for("feed"))
 
 
@@ -838,6 +840,7 @@ def delete_post(post_id):
         abort(403)
     db.session.delete(p)
     db.session.commit()
+    flash("Post deleted successfully!", "success")
     return redirect(request.referrer or url_for("feed"))
 
 
@@ -875,6 +878,7 @@ def create_reply(post_id):
     db.session.flush()  # get reply.id
     notify(post.user_id, me.id, "reply", post_id=post.id, reply_id=reply.id)
     db.session.commit()
+    flash("Reply posted successfully!", "success")
 
     # AJAX request: send back the updated post instead of redirecting
     if request.headers.get("X-Requested-With") == "fetch":
@@ -891,6 +895,7 @@ def delete_reply(reply_id):
     Notification.query.filter_by(reply_id=reply.id).delete()
     db.session.delete(reply)
     db.session.commit()
+    flash("Reply deleted successfully!", "success")
     return redirect(request.referrer or url_for("feed"))
 
 
@@ -966,7 +971,8 @@ def edit_profile():
         elif new_avatar:
             prof.avatar, prof.avatar_mime = new_avatar
         prof.updated = datetime.utcnow()
-        # favorites: replace the whole set
+
+        # favorites: replace the whole set and attach API metadata if selected
         Favorite.query.filter_by(user_id=me.id).delete()
         seen = set()
         for t in TYPES:
@@ -979,8 +985,21 @@ def edit_profile():
                 if item.id in seen:
                     continue
                 seen.add(item.id)
+
+                # Attach API metadata if the user picked an autocomplete result
+                api_id = request.form.get(f"fav_{t}_{i}_api_id", "").strip()
+                if api_id:
+                    if t in ["movie", "show"] and item.tmdb_id is None and api_id.isdigit():
+                        save_tmdb_information(item, int(api_id))
+                    elif t == "game" and item.rawg_id is None and api_id.isdigit():
+                        save_rawg_information(item, int(api_id))
+                    elif t == "book" and item.google_books_id is None:
+                        if len(api_id) <= 100 and all(c.isascii() and (c.isalnum() or c in "-_") for c in api_id):
+                            save_google_books_information(item, api_id)
+
                 db.session.add(Favorite(user_id=me.id, media_id=item.id, position=pos))
                 pos += 1
+
         db.session.commit()
         flash("Profile saved.")
         return redirect(url_for("profile", username=me.username))
@@ -992,10 +1011,16 @@ def edit_profile():
 def follow(username):
     me = current_user()
     u = User.query.filter_by(username=username).first() or abort(404)
-    if u.id != me.id and not Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first():
+
+    if u.id != me.id and not Follow.query.filter_by(
+        follower_id=me.id, followed_id=u.id
+    ).first():
+
         db.session.add(Follow(follower_id=me.id, followed_id=u.id))
         notify(u.id, me.id, "follow")
         db.session.commit()
+
+        flash(f"You are now following @{u.username}!", "success")
     return redirect(_safe_next_url(url_for("people")))
 
 
@@ -1004,13 +1029,18 @@ def follow(username):
 def unfollow(username):
     me = current_user()
     u = User.query.filter_by(username=username).first() or abort(404)
-    f = Follow.query.filter_by(follower_id=me.id, followed_id=u.id).first()
+
+    f = Follow.query.filter_by(
+        follower_id=me.id, followed_id=u.id
+    ).first()
+
     if f:
         db.session.delete(f)
         unnotify(u.id, me.id, "follow")
         db.session.commit()
+        flash(f"You unfollowed @{u.username}.", "success")
+    
     return redirect(_safe_next_url(url_for("people")))
-
 
 @app.route("/people")
 @login_required

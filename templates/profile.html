@@ -45,6 +45,29 @@
   </div>
   {% endfor %}
 </div>
+<h2>Favorites</h2>
+<div class="shelves">
+  {% for t in TYPES %}
+    <div class="card">
+      <h3>{{ t|capitalize }}s</h3>
+      {% for m in favs[t] %}
+        <div class="fav-item" style="display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem;">
+          {% if m.poster %}
+            <img src="{{ m.poster }}" alt="{{ m.title }}" style="width: 36px; height: 52px; object-fit: cover; border-radius: 4px;">
+          {% endif %}
+          <div>
+            <a href="{{ url_for('media', media_id=m.id) }}"><b>{{ m.title }}</b></a>
+            {% if m.release_date %}
+              <div class="muted" style="font-size: .8rem;">{{ m.release_date[:4] }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <span class="muted">None added yet</span>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
 <h2>Posts</h2>
 {% for p in posts %}{% include "_post.html" %}{% else %}<p class="muted">No posts yet.</p>{% endfor %}
 {% endblock %}

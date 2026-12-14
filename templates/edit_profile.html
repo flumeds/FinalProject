@@ -12,15 +12,36 @@
     <label>Bio <span class="muted">(max 300 characters)</span>
       <textarea name="bio" maxlength="300" rows="3">{{ prof.bio if prof else "" }}</textarea>
     </label>
-    <h3>Favorites <span class="muted">(up to {{ FAV_SLOTS }} per category)</span></h3>
-    {% for t in TYPES %}
-      <fieldset class="favset"><legend>{{ t }}s</legend>
-        {% for i in range(FAV_SLOTS) %}
-          <input name="fav_{{ t }}_{{ i }}" maxlength="200" placeholder="Favorite {{ t }} #{{ i + 1 }}"
-                 value="{{ favs[t][i].title if i < favs[t]|length else '' }}">
-        {% endfor %}
-      </fieldset>
+   <h3>Favorites</h3>
+<p class="muted">Search and pick up to {{ FAV_SLOTS }} favorites per category.</p>
+
+{% for t in TYPES %}
+  <fieldset class="fav-group">
+    <legend>{{ t|capitalize }}s</legend>
+    {% set current_favs = favs[t] %}
+    {% for i in range(FAV_SLOTS) %}
+      {% set existing = current_favs[i] if i < current_favs|length else none %}
+      <div class="fav-slot" style="position: relative; margin-bottom: .6rem;">
+        <input
+          type="text"
+          name="fav_{{ t }}_{{ i }}"
+          value="{{ existing.title if existing else '' }}"
+          placeholder="Search {{ t }} #{{ i + 1 }}..."
+          maxlength="200"
+          autocomplete="off"
+          data-fav-search
+          data-media-type="{{ t }}"
+        >
+        <input
+          type="hidden"
+          name="fav_{{ t }}_{{ i }}_api_id"
+          value="{{ (existing.tmdb_id or existing.rawg_id or existing.google_books_id or '') if existing else '' }}"
+        >
+        <div class="fav-results media-results-dropdown" hidden></div>
+      </div>
     {% endfor %}
+  </fieldset>
+{% endfor %}
     <button>Save</button>
     <a href="{{ url_for('profile', username=me.username) }}">Cancel</a>
   </form>
