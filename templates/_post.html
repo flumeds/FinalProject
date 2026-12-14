@@ -76,7 +76,7 @@
       {% if p.media.description %}
         <div class="description-wrap">
 
-          {% if p.media.description|length > 250 %}
+          {% if p.media.description|length > 150 %}
 
             <p class="media-description" data-description-short>
               {{ p.media.description[:250] }}...
