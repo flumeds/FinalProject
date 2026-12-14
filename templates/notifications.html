@@ -2,13 +2,14 @@
 {% block content %}
 <h2>Notifications</h2>
 
+<div id="notif-list">
 {% for n in items %}
   {% set who %}<a href="{{ url_for('profile', username=n.actor.username) }}"><b>@{{ n.actor.username }}</b></a>{% endset %}
   {% if n.post %}
     {% set post_link %}<a href="{{ url_for('profile', username=me.username, _anchor='post-' ~ n.post_id) }}">{{ n.post.media.title }}</a>{% endset %}
   {% endif %}
 
-  <div class="card notif {{ 'unread' if n.id in unread_ids }}">
+  <div class="card notif {{ 'unread' if n.id in unread_ids }}" data-notif-id="{{ n.id }}">
     <p>
       {% if n.kind == "like" %}
         {{ who }} liked your post about {{ post_link }}
@@ -25,6 +26,7 @@
     {% endif %}
   </div>
 {% else %}
-  <p class="muted">No activity yet. Likes, replies and new followers will show up here.</p>
+  <p class="muted" data-empty>No activity yet. Likes, replies and new followers will show up here.</p>
 {% endfor %}
+</div>
 {% endblock %}

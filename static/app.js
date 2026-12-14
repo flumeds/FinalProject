@@ -495,13 +495,14 @@ if (liveFeed) {
         }
     }
 
-        // Let other code (like creating a post) refresh the feed right away
-    window.refreshFeed = async () => {
-        while (updatingFeed) {
-            await new Promise(resolve => setTimeout(resolve, 100));
+           // Let other code (like creating a post) refresh the feed right away
+          window.refreshFeed = async () => {
+            while (updatingFeed) {
+              await new Promise(resolve => setTimeout(resolve, 100));
         }
         await updateFeed();
     };
+
     // Check for updates every 5 seconds
     setInterval(updateFeed, 5000);
 }
@@ -531,5 +532,179 @@ if (notifBadge) {
     }
 
     // Check for new activity every 15 seconds
-    setInterval(refreshNotifBadge, 15000);
+    setInterval(refreshNotifBadge, 5000);
+
+    // ---------- Create a post without reloading the page ----------
+
+function showFlash(text) {
+    const box = document.createElement("div");
+    box.className = "flash";
+    box.textContent = text;
+    document.querySelector("main").prepend(box);
+    setTimeout(() => box.remove(), 5000);
+}
+
+document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("#post-dialog form.postform");
+
+    if (!form) return;
+
+    e.preventDefault();
+
+    const button = form.querySelector("button:not([type=button])");
+    const oldMessage = form.querySelector(".form-message");
+
+    if (oldMessage) oldMessage.remove();
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: { "X-Requested-With": "fetch" }
+        });
+
+        // Logged out: let the normal form handle it
+        if (response.redirected) {
+            form.submit();
+            return;
+        }
+
+        const data = await response.json();
+
+        // Show the error inside the form and keep what was typed
+        if (!data.ok) {
+            const box = document.createElement("div");
+            box.className = "flash form-message";
+            box.style.gridColumn = "1 / -1";
+            box.textContent = data.message || "Could not save your post.";
+            form.prepend(box);
+            return;
+        }
+
+        // Success: reset the form, close the dialog and show the new post
+        form.reset();
+        form.querySelector("#media-type")?.dispatchEvent(new Event("change"));
+        form.querySelector("select[name=status]")?.dispatchEvent(new Event("change"));
+        postDialog.close();
+
+        if (data.message) showFlash(data.message);
+
+        if (window.refreshFeed) await window.refreshFeed();
+
+    } catch (error) {
+        console.error("Unable to create post:", error);
+
+        const box = document.createElement("div");
+        box.className = "flash form-message";
+        box.style.gridColumn = "1 / -1";
+        box.textContent = "Something went wrong. Please try again.";
+        form.prepend(box);
+
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
+// ---------- Live notifications page ----------
+
+const notifList = document.getElementById("notif-list");
+
+if (notifList) {
+    async function refreshNotifList() {
+        if (document.hidden) return;
+
+        try {
+            // Only load the full list when there is something new
+            const countResponse = await fetch("/api/notifications/count", {
+                cache: "no-store"
+            });
+
+            if (!countResponse.ok || countResponse.redirected) return;
+
+            const { count } = await countResponse.json();
+
+            if (count === 0) return;
+
+            const pageResponse = await fetch("/notifications", {
+                cache: "no-store"
+            });
+
+            if (!pageResponse.ok || pageResponse.redirected) return;
+
+            const doc = new DOMParser().parseFromString(
+                await pageResponse.text(),
+                "text/html"
+            );
+
+            const existingIds = new Set(
+                [...notifList.querySelectorAll("[data-notif-id]")]
+                    .map(item => item.dataset.notifId)
+            );
+
+            const fresh = [...doc.querySelectorAll("#notif-list [data-notif-id]")]
+                .filter(item => !existingIds.has(item.dataset.notifId));
+
+            if (fresh.length > 0) {
+                notifList.querySelectorAll("[data-empty]")
+                    .forEach(message => message.remove());
+
+                notifList.prepend(...fresh);
+            }
+        } catch (error) {
+            console.error("Unable to update notifications:", error);
+        }
+    }
+
+    // Check for new notifications every 5 seconds
+    setInterval(refreshNotifList, 5000);
+}
+}
+
+// Light and dark mode
+const themeToggle = document.getElementById("theme-toggle");
+const themeLabel = document.getElementById("theme-label");
+
+function applyTheme(theme) {
+    const isDark = theme === "dark";
+
+    document.documentElement.setAttribute("data-theme", theme);
+
+    if (themeToggle && themeLabel) {
+        themeLabel.textContent = isDark ? "Light mode" : "Dark mode";
+
+        themeToggle.setAttribute("aria-pressed", String(isDark));
+
+        const icon = themeToggle.querySelector("svg, i");
+
+        if (icon) {
+            const newIcon = document.createElement("i");
+
+            newIcon.setAttribute("data-lucide", isDark ? "sun" : "moon");
+            newIcon.setAttribute("aria-hidden", "true");
+
+            icon.replaceWith(newIcon);
+        }
+
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+    }
+}
+
+// Load the user's saved theme
+const savedTheme = localStorage.getItem("shelfie-theme") || "light";
+applyTheme(savedTheme);
+
+// Switch between light and dark mode
+if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+        const currentTheme = document.documentElement.getAttribute("data-theme");
+        const newTheme = currentTheme === "dark" ? "light" : "dark";
+
+        localStorage.setItem("shelfie-theme", newTheme);
+        applyTheme(newTheme);
+    });
 }

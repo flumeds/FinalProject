@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shelfie</title>
+  <script>
+    const initialTheme = localStorage.getItem("shelfie-theme") || "light";
+    document.documentElement.setAttribute("data-theme", initialTheme);
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="{% if me %}has-sidebar{% endif %}">
@@ -39,6 +43,13 @@
       <i data-lucide="circle-user" aria-hidden="true"></i>
       <span>@{{ me.username }}</span>
     </a>
+
+    <div class="theme-control">
+      <button type="button" id="theme-toggle" class="theme-toggle">
+        <i data-lucide="moon" aria-hidden="true"></i>
+        <span id="theme-label">Dark mode</span>
+      </button>
+    </div>
 
     <form method="post" action="{{ url_for('logout') }}" class="inline">
       <button class="link">

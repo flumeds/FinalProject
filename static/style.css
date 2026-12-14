@@ -767,3 +767,162 @@ body.has-sidebar {
 .nav-sidebar a:not(.brand):hover svg {
   color: var(--accent);
 }
+
+/* Theme toggle button */
+.theme-control {
+  margin-top: auto;
+}
+
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: .8rem .9rem;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  border-radius: 8px;
+}
+
+.theme-toggle:hover {
+  background: #ece9ff;
+  color: var(--accent);
+}
+
+.nav-sidebar form {
+  margin-top: 0;
+}
+
+/* Dark mode colors */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1117;
+  --card: #191c25;
+  --ink: #e5e7eb;
+  --muted: #a0a6b3;
+  --accent: #a99bff;
+  --line: #303440;
+}
+
+/* Dark mode inputs */
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background: #222631;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Dark mode buttons */
+[data-theme="dark"] button {
+  background: #6d55db;
+  color: #fff;
+}
+
+[data-theme="dark"] button.link,
+[data-theme="dark"] button.dots-btn,
+[data-theme="dark"] button.theme-toggle,
+[data-theme="dark"] button.menu-item {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Hover effects */
+[data-theme="dark"] .nav-sidebar a:not(.brand):hover,
+[data-theme="dark"] .theme-toggle:hover,
+[data-theme="dark"] .menu-item:hover,
+[data-theme="dark"] .dots-btn:hover,
+[data-theme="dark"] .media-result:hover {
+  background: #30274c;
+  color: var(--accent);
+}
+
+/* Category tags and avatars */
+[data-theme="dark"] .tag,
+[data-theme="dark"] .avatar.blank {
+  background: #30274c;
+  color: var(--accent);
+}
+
+/* Active category filters */
+[data-theme="dark"] .filters a.active {
+  background: #6d55db;
+  border-color: #6d55db;
+  color: #fff;
+}
+
+/* Media previews and edit forms */
+[data-theme="dark"] #media-preview,
+[data-theme="dark"] .edit-form {
+  background: #222631;
+  border-color: var(--line);
+}
+
+/* Media search results */
+[data-theme="dark"] .media-result {
+  background: var(--card);
+  color: var(--ink);
+}
+
+/* Like buttons */
+[data-theme="dark"] button.like {
+  background: #292d38;
+  color: var(--muted);
+}
+
+[data-theme="dark"] button.like.on {
+  background: #482332;
+  color: #ff819b;
+}
+
+/* Follow buttons */
+[data-theme="dark"] button.follow-btn.following {
+  background: #183b2b;
+  color: #86efac;
+  border-color: #28543c;
+}
+
+/* Notifications */
+[data-theme="dark"] .notif.unread {
+  background: #252039;
+}
+
+/* Flash messages */
+[data-theme="dark"] .flash {
+  background: #3b301b;
+  border-color: #665326;
+  color: #f5d98b;
+}
+
+/* Reply toggle */
+[data-theme="dark"] button.toggle-replies {
+  background: transparent;
+  color: var(--accent);
+}
+
+/* Delete and logout hover */
+[data-theme="dark"] .menu-item.danger {
+  color: #ff819b;
+}
+
+[data-theme="dark"] .menu-item.danger:hover,
+[data-theme="dark"] .nav-sidebar form button:hover,
+[data-theme="dark"] button.follow-btn.following:hover {
+  background: #482332;
+  color: #ff819b;
+}
+
+/* Dialog background */
+[data-theme="dark"] dialog {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Mobile theme control */
+@media (max-width: 768px) {
+  .theme-control {
+    margin-top: 0;
+  }
+}
