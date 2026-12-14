@@ -698,6 +698,7 @@ if (notifList) {
 
     // Check for new notifications every 5 seconds
     setInterval(refreshNotifList, 5000);
+}
 
     // ---------- Reply without reloading the page ----------
 
@@ -759,7 +760,7 @@ document.addEventListener("submit", async (e) => {
 
     oldPost.replaceWith(newPost);
 });
-}
+
 
 // Light and dark mode
 const themeToggle = document.getElementById("theme-toggle");
@@ -991,3 +992,227 @@ function showToast(message, category = "success") {
         dismissToast(toast);
     });
 }
+
+// ========================================
+// GIPHY GIF REPLIES
+// ========================================
+
+const gifSearchTimers = new WeakMap();
+const gifSearchVersions = new WeakMap();
+
+// Search for GIFs using GIPHY
+async function searchGifs(form, query = "") {
+    const results = form.querySelector(".gif-results");
+    const apiKey = window.GIPHY_API_KEY;
+
+    const version = (gifSearchVersions.get(form) || 0) + 1;
+    gifSearchVersions.set(form, version);
+
+    if (!apiKey) {
+        results.textContent = "GIPHY API key is missing.";
+        return;
+    }
+
+    results.textContent = "Loading GIFs...";
+
+    const endpoint = query
+        ? "https://api.giphy.com/v1/gifs/search"
+        : "https://api.giphy.com/v1/gifs/trending";
+
+    const params = new URLSearchParams({
+        api_key: apiKey,
+        limit: "12",
+        rating: "pg"
+    });
+
+    if (query) {
+        params.set("q", query);
+    }
+
+    try {
+        const response = await fetch(`${endpoint}?${params}`);
+
+        if (!response.ok) {
+            throw new Error("Unable to load GIFs");
+        }
+
+        const data = await response.json();
+
+        // Ignore outdated search results
+        if (gifSearchVersions.get(form) !== version) {
+            return;
+        }
+
+        results.replaceChildren();
+
+        if (!data.data || data.data.length === 0) {
+            results.textContent = "No GIFs found.";
+            return;
+        }
+
+        data.data.forEach(gif => {
+            const gifUrl = gif.images?.fixed_height?.url;
+            const previewUrl = gif.images?.fixed_width_small?.url;
+
+            if (!gifUrl || !previewUrl) return;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "gif-option";
+            button.dataset.gifUrl = gifUrl;
+
+            const img = document.createElement("img");
+            img.src = previewUrl;
+            img.alt = gif.title || "GIF";
+            img.loading = "lazy";
+
+            button.appendChild(img);
+            results.appendChild(button);
+        });
+
+    } catch (error) {
+        if (gifSearchVersions.get(form) === version) {
+            results.textContent = "Unable to load GIFs. Try again.";
+        }
+
+        console.error("GIPHY error:", error);
+    }
+}
+
+
+// Handle GIF picker buttons
+document.addEventListener("click", function (event) {
+
+    // Open or close GIF picker
+    const toggle = event.target.closest(".gif-toggle");
+
+    if (toggle) {
+        const form = toggle.closest(".gif-reply-form");
+        const picker = form.querySelector(".gif-picker");
+        const search = form.querySelector(".gif-search");
+
+        picker.hidden = !picker.hidden;
+
+        toggle.setAttribute(
+            "aria-expanded",
+            String(!picker.hidden)
+        );
+
+        if (!picker.hidden) {
+            search.focus();
+
+            if (!form.querySelector(".gif-option")) {
+                searchGifs(form, search.value.trim());
+            }
+        }
+
+        return;
+    }
+
+
+    // Select a GIF
+    const option = event.target.closest(".gif-option");
+
+    if (option) {
+        const form = option.closest(".gif-reply-form");
+
+        const hiddenInput = form.querySelector(
+            'input[name="gif_url"]'
+        );
+
+        const preview = form.querySelector(".gif-preview");
+        const selectedGif = form.querySelector(".selected-gif");
+        const picker = form.querySelector(".gif-picker");
+        const toggle = form.querySelector(".gif-toggle");
+
+        hiddenInput.value = option.dataset.gifUrl;
+        selectedGif.src = option.dataset.gifUrl;
+
+        preview.hidden = false;
+        picker.hidden = true;
+
+        toggle.setAttribute("aria-expanded", "false");
+
+        return;
+    }
+
+
+    // Remove selected GIF
+    const removeButton = event.target.closest(".remove-gif");
+
+    if (removeButton) {
+        const form = removeButton.closest(".gif-reply-form");
+
+        form.querySelector('input[name="gif_url"]').value = "";
+
+        form.querySelector(".selected-gif").removeAttribute("src");
+
+        form.querySelector(".gif-preview").hidden = true;
+
+        return;
+    }
+
+});
+
+
+// Search GIFs while typing
+document.addEventListener("input", function (event) {
+
+    if (!event.target.matches(".gif-search")) return;
+
+    const form = event.target.closest(".gif-reply-form");
+    const query = event.target.value.trim();
+
+    clearTimeout(gifSearchTimers.get(form));
+
+    // Invalidate any previous search request
+    gifSearchVersions.set(
+        form,
+        (gifSearchVersions.get(form) || 0) + 1
+    );
+
+    const timer = setTimeout(() => {
+        searchGifs(form, query);
+    }, 500);
+
+    gifSearchTimers.set(form, timer);
+
+});
+
+
+// Prevent Enter in GIF search from submitting the reply
+document.addEventListener("keydown", function (event) {
+    if (
+        event.target.matches(".gif-search") &&
+        event.key === "Enter"
+    ) {
+        event.preventDefault();
+    }
+});
+
+
+// Prevent empty replies
+document.addEventListener("submit", function (event) {
+
+    const form = event.target;
+
+    if (!form.matches(".gif-reply-form")) return;
+
+    const body = form.querySelector(
+        'input[name="body"]'
+    ).value.trim();
+
+    const gifUrl = form.querySelector(
+        'input[name="gif_url"]'
+    ).value;
+
+    if (!body && !gifUrl) {
+        event.preventDefault();
+
+        showToast(
+            "Please enter a reply or select a GIF.",
+            "error"
+        );
+    }
+
+});
