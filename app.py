@@ -468,8 +468,8 @@ def register():
             u = User(username=username, password_hash=generate_password_hash(password))
             db.session.add(u)
             db.session.commit()
-            session["uid"] = u.i
-            flash("Post created successfully!", "success")
+            session["uid"] = u.id
+            flash("Welcome to Shelfie!", "success")
             return redirect(url_for("feed"))
     return render_template("auth.html", mode="register")
 
