@@ -3,9 +3,10 @@ import requests
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
 from functools import wraps
-
+import re
+import html
 from flask import (Flask, render_template, request, redirect, url_for,
-                   session, flash, jsonify, abort, Response)
+                   session, flash, jsonify, abort, Response, g)
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -342,7 +343,9 @@ def save_google_books_information(item, google_books_id):
         # Save book metadata
         item.google_books_id = google_books_id
         item.poster = poster
-        item.description = info.get("description", "")
+        description = info.get("description") or ""
+        description = re.sub(r"<[^>]+>", " ", description)
+        item.description = " ".join(html.unescape(description).split())
         item.release_date = info.get("publishedDate", "")
         item.book_rating = info.get("averageRating")
         item.authors = ", ".join(info.get("authors") or [])
@@ -366,6 +369,17 @@ def sniff_image(data):
         return "image/webp"
     return None
 
+def avatar_versions():
+    """{user_id: version} for users who have a picture. One query per request."""
+    if not hasattr(g, "avatar_versions"):
+        g.avatar_versions = {
+            uid: int(upd.timestamp()) if upd else 0
+            for uid, upd in db.session.query(Profile.user_id, Profile.updated)
+                                      .filter(Profile.avatar.isnot(None))}
+    return g.avatar_versions
+
+
+app.jinja_env.globals["avatar_versions"] = avatar_versions
 
 def favorites_for(uid):
     """{type: [MediaItem, ...]} in the user's chosen order."""
