@@ -858,6 +858,46 @@ document.addEventListener("submit", async (e) => {
 });
 
 
+// ---------- Dismiss a suggested account ----------
+
+document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("form.dismiss-rec-form");
+
+    if (!form) return;
+
+    e.preventDefault();
+
+    const button = form.querySelector("button");
+    button.disabled = true;
+
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            headers: { "X-Requested-With": "fetch" }
+        });
+
+        // Logged out or server error: keep the card and tell the user
+        if (!response.ok || response.redirected) {
+            throw new Error("Dismiss failed");
+        }
+
+        const card = form.closest(".rec");
+        const section = form.closest(".recommendations");
+
+        card?.remove();
+
+        // Remove the whole section once every suggestion is gone
+        if (section && !section.querySelector(".rec")) {
+            section.remove();
+        }
+
+    } catch (error) {
+        console.error("Unable to dismiss suggestion:", error);
+        showToast("Unable to dismiss. Please try again.", "error");
+        button.disabled = false;
+    }
+});
+
 // Light and dark mode
 const themeToggle = document.getElementById("theme-toggle");
 const themeLabel = document.getElementById("theme-label");

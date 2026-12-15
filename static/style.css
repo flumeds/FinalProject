@@ -1520,3 +1520,81 @@ button.spoiler-toggle:hover {
     background: var(--accent);
     color: #191c25;
 }
+
+/* ---------- People page: search, suggestions ---------- */
+.people-search {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: 1.25rem;
+}
+
+.people-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.people-search input[type="search"]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.people-search .clear-search {
+  white-space: nowrap;
+  font-size: .9rem;
+}
+
+.person {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.rec {
+  gap: 1rem;
+}
+
+.rec-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: none;
+}
+
+button.dismiss-rec {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+button.dismiss-rec:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+
+[data-theme="dark"] button.dismiss-rec {
+  background: transparent;
+  color: var(--muted);
+}
+
+[data-theme="dark"] button.dismiss-rec:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .rec {
+    flex-wrap: wrap;
+  }
+
+  .rec-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

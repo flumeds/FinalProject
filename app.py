@@ -9,7 +9,7 @@ import html
 from flask import (Flask, render_template, request, redirect, url_for,
                    session, flash, jsonify, abort, Response, g, get_flashed_messages)
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import func
+from sqlalchemy import case, func
 from werkzeug.security import generate_password_hash, check_password_hash
 
 load_dotenv()
@@ -125,6 +125,15 @@ class Follow(db.Model):
     follower_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     followed_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     __table_args__ = (db.UniqueConstraint("follower_id", "followed_id"),)
+
+
+class DismissedRecommendation(db.Model):
+    """Accounts a user chose not to see under "Suggested for you"."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    dismissed_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created = db.Column(db.DateTime, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint("user_id", "dismissed_id"),)
 
 
 class Like(db.Model):
@@ -1115,15 +1124,54 @@ def unfollow(username):
     
     return redirect(_safe_next_url(url_for("people")))
 
+@app.route("/user/<username>/dismiss", methods=["POST"])
+@login_required
+def dismiss_recommendation(username):
+    """Hide an account from my suggestions ("not interested")."""
+    me = current_user()
+    u = User.query.filter(func.lower(User.username) == username.lower()).first() or abort(404)
+
+    if u.id != me.id and not DismissedRecommendation.query.filter_by(
+            user_id=me.id, dismissed_id=u.id).first():
+        db.session.add(DismissedRecommendation(user_id=me.id, dismissed_id=u.id))
+        db.session.commit()
+
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(ok=True)
+    return redirect(_safe_next_url(url_for("people")))
+
+
 @app.route("/people")
 @login_required
 def people():
     me = current_user()
     following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
-    users = User.query.filter(User.id != me.id).order_by(User.username).all()
-    suggestions = recommend_users(me.id, following | {me.id})
+
+    # Optional search: usernames containing the text, best (prefix) matches first
+    q = " ".join(request.args.get("q", "").split())[:30]
+    query = User.query.filter(User.id != me.id)
+
+    if q:
+        # escape LIKE wildcards so "_" in a username is matched literally
+        like = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = (query
+                 .filter(User.username.ilike(f"%{like}%", escape="\\"))
+                 .order_by(case((User.username.ilike(f"{like}%", escape="\\"), 0), else_=1),
+                           User.username))
+    else:
+        query = query.order_by(User.username)
+
+    users = query.all()
+
+    # Suggestions are hidden while searching
+    suggestions = []
+    if not q:
+        dismissed = {d for (d,) in db.session.query(DismissedRecommendation.dismissed_id)
+                                             .filter(DismissedRecommendation.user_id == me.id)}
+        suggestions = recommend_users(me.id, following | dismissed | {me.id})
+
     return render_template("people.html", users=users, following=following,
-                           suggestions=suggestions)
+                           suggestions=suggestions, q=q)
 
 
 # ---------- notifications ----------
