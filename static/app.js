@@ -382,6 +382,7 @@ const liveFeed = document.getElementById("live-feed");
 if (liveFeed) {
 
     let updatingFeed = false;
+    const pendingPostIds = new Set();
 
     // Banner shown when other people have posted. New posts are NOT inserted
     // automatically; the user chooses when to load them.
@@ -397,7 +398,7 @@ if (liveFeed) {
     bannerWrap.appendChild(bannerBtn);
     liveFeed.before(bannerWrap);
 
-    function updateBanner(count) {
+    function updateBanner(count = pendingPostIds.size) {
         bannerWrap.hidden = count === 0;
 
         if (count > 0) {
@@ -407,11 +408,25 @@ if (liveFeed) {
     }
 
     bannerBtn.addEventListener("click", async () => {
+        if (bannerBtn.disabled) return;
+
         bannerBtn.disabled = true;
 
         try {
-            await window.refreshFeed();
+            if (typeof window.refreshFeed === "function") {
+                await window.refreshFeed();
+            } else {
+                await updateFeed(true);
+            }
+
+            pendingPostIds.clear();
+            updateBanner(0);
             window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (error) {
+            console.error("Failed to load new posts from banner:", error);
+            if (typeof showToast === "function") {
+                showToast("Could not load new posts. Try refreshing.", "error");
+            }
         } finally {
             bannerBtn.disabled = false;
         }
