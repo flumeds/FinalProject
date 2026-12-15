@@ -881,7 +881,8 @@ document.addEventListener("submit", async (e) => {
             throw new Error("Dismiss failed");
         }
 
-        const card = form.closest(".rec");
+        // Works whether or not the card has the .rec class
+        const card = form.closest(".rec") || form.closest(".card");
         const section = form.closest(".recommendations");
 
         card?.remove();

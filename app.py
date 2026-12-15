@@ -1160,7 +1160,12 @@ def dismiss_recommendation(username):
 
     session["dismissed_recommendations"] = list(dismissed)
 
-    return redirect(url_for("people"))
+    # The page's script sends this header: answer it with JSON so the card can
+    # be removed without reloading. A normal form submit still redirects.
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(ok=True)
+
+    return redirect(_safe_next_url(url_for("people")))
 
 
 # ---------- notifications ----------
