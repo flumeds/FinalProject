@@ -43,13 +43,34 @@
     <!-- Selected media preview -->
     <div id="media-preview" hidden></div>
 
-    <!-- Rating -->
-    <select name="rating" disabled title="You can rate it once you've finished">
-      <option value="" selected disabled>Rating (when finished)</option>
-      {% for r in [5,4,3,2,1] %}
-        <option value="{{ r }}">{{ "★" * r }}</option>
-      {% endfor %}
-    </select>
+    <!-- Interactive star rating -->
+    <div class="star-rating-container">
+
+      <select name="rating" class="rating-select" hidden disabled>
+        <option value="" selected disabled>Select rating</option>
+        {% for r in [5,4,3,2,1] %}
+          <option value="{{ r }}">{{ r }}</option>
+        {% endfor %}
+      </select>
+
+      <div class="star-rating" role="group" aria-label="Media rating">
+        {% for r in [1,2,3,4,5] %}
+          <button
+            type="button"
+            class="rating-star"
+            data-rating="{{ r }}"
+            aria-label="Rate {{ r }} out of 5"
+            aria-pressed="false"
+            disabled
+          >★</button>
+        {% endfor %}
+      </div>
+
+      <span class="rating-hint">
+        Rate when finished
+      </span>
+
+    </div>
 
     <!-- Media status -->
     <select name="status">
