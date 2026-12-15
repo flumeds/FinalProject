@@ -931,7 +931,7 @@ function applyTheme(theme) {
 }
 
 // Load the user's saved theme
-const savedTheme = localStorage.getItem("shelfie-theme") || "light";
+const savedTheme = localStorage.getItem("Bobcat Media-theme") || "light";
 applyTheme(savedTheme);
 
 // Switch between light and dark mode
@@ -940,7 +940,7 @@ if (themeToggle) {
         const currentTheme = document.documentElement.getAttribute("data-theme");
         const newTheme = currentTheme === "dark" ? "light" : "dark";
 
-        localStorage.setItem("shelfie-theme", newTheme);
+        localStorage.setItem("Bobcat Media-theme", newTheme);
         applyTheme(newTheme);
     });
 }

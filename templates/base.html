@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="giphy-api-key" content="{{ GIPHY_API_KEY }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shelfie</title>
+  <title>Bobcat Media</title>
   <script>
-    const initialTheme = localStorage.getItem("shelfie-theme") || "light";
+    const initialTheme = localStorage.getItem("Bobcat Media-theme") || "light";
     document.documentElement.setAttribute("data-theme", initialTheme);
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="{% if me %}has-sidebar{% endif %}">
 <nav class="{% if me %}nav-sidebar{% else %}guest-nav{% endif %}">
-  <a class="brand" href="{{ url_for('feed') }}">Shelfie</a>
+  <a class="brand" href="{{ url_for('feed') }}">Bobcat Media</a>
 
   {% if me %}
     <a href="{{ url_for('feed') }}"

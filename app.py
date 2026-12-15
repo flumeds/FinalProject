@@ -476,7 +476,7 @@ def register():
             db.session.add(u)
             db.session.commit()
             session["uid"] = u.id
-            flash("Welcome to Shelfie!", "success")
+            flash("Welcome to Bobcat Media!", "success")
             return redirect(url_for("feed"))
     return render_template("auth.html", mode="register")
 
