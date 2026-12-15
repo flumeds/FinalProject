@@ -1375,3 +1375,108 @@ document.addEventListener("click", (e) => {
         ? "Reveal review"
         : "Hide spoilers";
 });
+
+// ---------- Interactive star ratings ----------
+
+function updateStarRating(container, previewRating = null) {
+    const select = container.querySelector(".rating-select");
+    const stars = container.querySelectorAll(".rating-star");
+    const hint = container.querySelector(".rating-hint");
+
+    const rating = Number(select.value) || 0;
+    const disabled = select.disabled;
+
+    const displayRating = disabled ? 0 : (previewRating ?? rating);
+
+    stars.forEach(star => {
+        const value = Number(star.dataset.rating);
+
+        star.disabled = disabled;
+
+        star.classList.toggle(
+            "selected",
+            value <= displayRating
+        );
+
+        star.setAttribute(
+            "aria-pressed",
+            String(!disabled && value === rating)
+        );
+    });
+
+    if (disabled) {
+        hint.textContent = "Rate when finished";
+    } else if (displayRating) {
+        hint.textContent = `${displayRating} out of 5 stars`;
+    } else {
+        hint.textContent = "Select a rating";
+    }
+}
+
+// Select a rating
+document.addEventListener("click", (e) => {
+    const star = e.target.closest(".rating-star");
+
+    if (!star || star.disabled) return;
+
+    const container = star.closest(".star-rating-container");
+    const select = container.querySelector(".rating-select");
+
+    select.value = star.dataset.rating;
+
+    select.dispatchEvent(
+        new Event("change", { bubbles: true })
+    );
+
+    updateStarRating(container);
+});
+
+// Preview stars when hovering
+document.addEventListener("mouseover", (e) => {
+    const star = e.target.closest(".rating-star");
+
+    if (!star || star.disabled) return;
+
+    const container = star.closest(".star-rating-container");
+
+    updateStarRating(container, Number(star.dataset.rating));
+});
+
+// Restore selected rating when mouse leaves
+document.addEventListener("mouseout", (e) => {
+    const star = e.target.closest(".rating-star");
+
+    if (!star) return;
+
+    const container = star.closest(".star-rating-container");
+
+    updateStarRating(container);
+});
+
+// Synchronize stars with existing status controls
+document.addEventListener("change", (e) => {
+    if (!e.target.matches(
+        'select[name="status"], select[name="rating"]'
+    )) return;
+
+    const form = e.target.closest("form");
+
+    if (!form) return;
+
+    requestAnimationFrame(() => {
+        form.querySelectorAll(".star-rating-container")
+            .forEach(container => updateStarRating(container));
+    });
+});
+
+// Synchronize stars after resetting a form
+document.addEventListener("reset", (e) => {
+    requestAnimationFrame(() => {
+        e.target.querySelectorAll(".star-rating-container")
+            .forEach(container => updateStarRating(container));
+    });
+});
+
+// Initialize existing star ratings
+document.querySelectorAll(".star-rating-container")
+    .forEach(container => updateStarRating(container));
