@@ -27,16 +27,7 @@
     {% endif %}
   {% endif %}
 </section>
-{% if favs.values()|map('length')|sum %}
-<section class="card">
-  <h3>Favorites</h3>
-  {% for t in TYPES if favs[t] %}
-    <div><span class="tag">{{ t }}s</span>
-      {% for m in favs[t] %}<a href="{{ url_for('media', media_id=m.id) }}">{{ m.title }}</a>{{ ", " if not loop.last }}{% endfor %}
-    </div>
-  {% endfor %}
-</section>
-{% endif %}
+
 <div class="shelves">
   {% for s in STATUSES %}
   <div class="card"><h3>{{ {"want to": "Want to", "in progress": "In progress", "finished": "Finished"}[s] }}</h3>
