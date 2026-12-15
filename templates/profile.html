@@ -21,7 +21,7 @@
       <button class="follow-btn {{ 'following' if is_following else 'follow' }}">{{ "Following" if is_following else "Follow" }}</button>
     </form>
     {% if match is not none %}
-      <p class="match"><b>{{ match }}%</b> taste match <span class="muted">(based on {{ shared }} title{{ "s" if shared != 1 }} you both rated)</span></p>
+      <p class="match"><b>{{ match }}%</b> taste match <span class="muted">(based on {{ shared }} title{{ "s" if shared != 1 }} you both logged)</span></p>
     {% else %}
       <p class="muted">No titles in common yet, so no taste match.</p>
     {% endif %}

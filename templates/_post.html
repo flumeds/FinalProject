@@ -190,10 +190,34 @@
   <!-- User's personal review -->
   {% if p.review %}
     <div class="post-review">
-      {% if p.media.tmdb_id or p.media.rawg_id %}
         <strong>Review</strong>
-      {% endif %}
-      <p>{{ p.review }}</p>
+
+        {% if p.contains_spoilers %}
+            <div class="spoiler-container">
+
+                <div class="spoiler-warning">
+                    <i data-lucide="eye-off"></i>
+                    <strong>Spoiler warning</strong>
+                    <p>This review contains spoilers.</p>
+                </div>
+
+                <div class="spoiler-content" hidden>
+                    <p>{{ p.review }}</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="spoiler-toggle"
+                    aria-expanded="false"
+                >
+                    Reveal review
+                </button>
+
+            </div>
+        {% else %}
+            <p>{{ p.review }}</p>
+        {% endif %}
+
     </div>
   {% endif %}
 
@@ -236,7 +260,17 @@
 
       <textarea name="review"
                 maxlength="500"
-                placeholder="Your take (optional)">{{ p.review or "" }}</textarea>
+                placeholder="Your take (optional)">{{ p.review or "" }}
+      </textarea>
+
+      <label class="spoiler-checkbox">
+          <input
+              type="checkbox"
+              name="contains_spoilers"
+              value="on"
+              {% if p.contains_spoilers %}checked{% endif %}>
+          <span>Contains spoilers</span>
+      </label>
 
       <div class="edit-actions">
         <button type="submit">Save</button>

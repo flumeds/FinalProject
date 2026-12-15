@@ -1420,3 +1420,103 @@ button.new-posts-banner:disabled {
 @media (prefers-reduced-motion: reduce) {
   button.new-posts-banner { animation: none; }
 }
+
+/* ---------- Spoiler warnings ---------- */
+
+.spoiler-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-column: 1 / -1;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.spoiler-checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.spoiler-container {
+    margin-top: 10px;
+    padding: 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.spoiler-warning {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    padding: 10px;
+}
+
+.spoiler-warning svg {
+    width: 28px;
+    height: 28px;
+    color: #d97706;
+}
+
+.spoiler-warning strong {
+    color: #d97706;
+    font-size: 15px;
+}
+
+.spoiler-warning p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
+}
+
+.spoiler-content {
+    color: var(--ink);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+button.spoiler-toggle {
+    display: block;
+    margin: 10px auto 0;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+button.spoiler-toggle:hover {
+    background: var(--accent);
+    color: white;
+}
+
+.spoiler-container [hidden] {
+    display: none !important;
+}
+
+/* Dark mode */
+
+[data-theme="dark"] .spoiler-warning strong,
+[data-theme="dark"] .spoiler-warning svg {
+    color: #fbbf24;
+}
+
+[data-theme="dark"] button.spoiler-toggle {
+    background: transparent;
+    color: var(--accent);
+}
+
+[data-theme="dark"] button.spoiler-toggle:hover {
+    background: var(--accent);
+    color: #191c25;
+}

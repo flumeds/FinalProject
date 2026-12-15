@@ -526,6 +526,23 @@ if (liveFeed) {
                         newDescriptionToggle.textContent = "Show less";
                     }
 
+                    // Preserve revealed spoiler reviews
+                    const oldSpoiler = oldPost.querySelector(".spoiler-toggle");
+                    const newSpoiler = newPost.querySelector(".spoiler-toggle");
+
+                    if (
+                        oldSpoiler?.getAttribute("aria-expanded") === "true" &&
+                        newSpoiler &&
+                        oldPost.querySelector(".spoiler-content")?.textContent ===
+                        newPost.querySelector(".spoiler-content")?.textContent
+                    ) {
+                        newPost.querySelector(".spoiler-warning").hidden = true;
+                        newPost.querySelector(".spoiler-content").hidden = false;
+
+                        newSpoiler.setAttribute("aria-expanded", "true");
+                        newSpoiler.textContent = "Hide spoilers";
+                    }
+
                     // Replace only if the content changed
                     if (oldPost.outerHTML !== newPost.outerHTML) {
                         oldPost.replaceWith(newPost);
@@ -1294,4 +1311,27 @@ document.addEventListener("submit", function (event) {
         );
     }
 
+});
+
+// ---------- Spoiler warnings ----------
+
+document.addEventListener("click", (e) => {
+    const button = e.target.closest(".spoiler-toggle");
+
+    if (!button) return;
+
+    const container = button.closest(".spoiler-container");
+    const warning = container.querySelector(".spoiler-warning");
+    const content = container.querySelector(".spoiler-content");
+
+    const expanded = button.getAttribute("aria-expanded") === "true";
+
+    warning.hidden = !expanded;
+    content.hidden = expanded;
+
+    button.setAttribute("aria-expanded", String(!expanded));
+
+    button.textContent = expanded
+        ? "Reveal review"
+        : "Hide spoilers";
 });

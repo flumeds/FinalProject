@@ -96,6 +96,14 @@ class Post(db.Model):
     rating = db.Column(db.Integer, nullable=False)
     status = db.Column(db.String(20), nullable=False)
     review = db.Column(db.Text, default="")
+
+    contains_spoilers = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.false()
+    )
+
     created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     user = db.relationship("User")
     media = db.relationship("MediaItem")
@@ -394,54 +402,54 @@ def favorites_for(uid):
         out[f.media.type].append(f.media)
     return out
 
-def taste_match(a_id, b_id):
-    """Return (percent, shared_count) comparing latest rating per title."""
+def title_states(user_ids=None):
+    """{user_id: {media_id: (rating, status)}}: latest status, last non-zero rating."""
+    q = Post.query.order_by(Post.created)
+    if user_ids is not None:
+        q = q.filter(Post.user_id.in_(user_ids))
+    out = {}
+    for p in q:
+        cur = out.setdefault(p.user_id, {}).get(p.media_id, (0, p.status))
+        out[p.user_id][p.media_id] = (p.rating or cur[0], p.status)
+    return out
 
-    def ratings(uid):
-        out = {}
 
-        for p in Post.query.filter_by(user_id=uid).order_by(Post.created):
-            if p.rating:
-                if p.rating:  # 0 = no rating; later ratings overwrite earlier ones
-                    out[p.media_id] = p.rating
-
-        return out
-
-    ra, rb = ratings(a_id), ratings(b_id)
-    shared = set(ra) & set(rb)
-
+def similarity(a, b):
+    """a, b: {media_id: (rating, status)} -> (percent, shared_count), or (None, 0)."""
+    shared = set(a) & set(b)
     if not shared:
         return None, 0
+    total = 0.0
+    for m in shared:
+        (ra, sa), (rb, sb) = a[m], b[m]
+        if ra and rb:
+            total += 1 - abs(ra - rb) / 4      # both rated: how close are the stars
+        else:
+            total += 1.0 if sa == sb else 0.6  # otherwise: same status counts more
+    return round(total / len(shared) * 100), len(shared)
 
-    avg_diff = sum(abs(ra[m] - rb[m]) for m in shared) / len(shared)
 
-    return round((1 - avg_diff / 4) * 100), len(shared)
+def taste_match(a_id, b_id):
+    """Return (percent, shared_count) for two users."""
+    states = title_states([a_id, b_id])
+    return similarity(states.get(a_id, {}), states.get(b_id, {}))
 
 
 def recommend_users(me_id, exclude_ids, limit=5):
-    """Suggest users who've logged the same titles as me.
-    Ranked by number of shared titles, then by how closely we rate them."""
-    latest = {}  # user_id -> {media_id: rating}, later posts overwrite earlier
-    for p in Post.query.order_by(Post.created):
-        if p.rating:  # 0 = no rating
-            latest.setdefault(p.user_id, {})[p.media_id] = p.rating
-    mine = latest.get(me_id, {})
+    """Suggest users who've logged the same titles as me (any status).
+    Ranked by number of shared titles, then by taste match."""
+    states = title_states()
+    mine = states.get(me_id)
     if not mine:
         return []
     out = []
-    for uid, theirs in latest.items():
+    for uid, theirs in states.items():
         if uid == me_id or uid in exclude_ids:
             continue
-        shared = set(mine) & set(theirs)
-        if not shared:
-            continue
-        avg_diff = sum(abs(mine[m] - theirs[m]) for m in shared) / len(shared)
-        out.append({
-            "user_id": uid,
-            "shared": len(shared),
-            "match": round((1 - avg_diff / 4) * 100),
-            "media_ids": list(shared),
-        })
+        match, shared = similarity(mine, theirs)
+        if shared:
+            out.append({"user_id": uid, "shared": shared, "match": match,
+                        "media_ids": list(set(mine) & set(theirs))})
     out.sort(key=lambda r: (-r["shared"], -r["match"]))
     out = out[:limit]
     users = {u.id: u for u in User.query.filter(User.id.in_([r["user_id"] for r in out]))}
@@ -450,7 +458,6 @@ def recommend_users(me_id, exclude_ids, limit=5):
     return [{"user": users[r["user_id"]], "shared": r["shared"], "match": r["match"],
              "titles": [media[m].title for m in r["media_ids"][:3]]}
             for r in out]
-
 
 # ---------- auth ----------
 @app.route("/register", methods=["GET", "POST"])
@@ -735,6 +742,7 @@ def create_post():
         rating = 0
 
     review = request.form.get("review", "").strip()[:500]
+    contains_spoilers = request.form.get("contains_spoilers") == "on"
 
     if (
         not title
@@ -805,6 +813,7 @@ def create_post():
             rating=rating,
             status=status,
             review=review
+            contains_spoilers=contains_spoilers
         )
     )
 
@@ -817,24 +826,37 @@ def create_post():
 @login_required
 def edit_post(post_id):
     p = db.session.get(Post, post_id) or abort(404)
+
     if p.user_id != current_user().id:
         abort(403)
+
     status = request.form.get("status", "").strip()
+
     try:
         rating = int(request.form.get("rating", ""))
     except ValueError:
         rating = 0
+
     if status != "finished":
         rating = 0
+
     review = request.form.get("review", "").strip()[:500]
+
     if status not in STATUSES or (status == "finished" and not 1 <= rating <= 5):
         flash("Please choose a valid status (and a 1-5 rating if finished).")
         return redirect(request.referrer or url_for("feed"))
+
     p.status = status
     p.rating = rating
     p.review = review
+
+    # Update spoiler status
+    p.contains_spoilers = request.form.get("contains_spoilers") == "on"
+
     db.session.commit()
+
     flash("Post updated successfully!", "success")
+
     return redirect(request.referrer or url_for("feed"))
 
 
