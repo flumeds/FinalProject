@@ -1121,7 +1121,9 @@ def people():
     me = current_user()
     following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
     users = User.query.filter(User.id != me.id).order_by(User.username).all()
-    return render_template("people.html", users=users, following=following)
+    suggestions = recommend_users(me.id, following | {me.id})
+    return render_template("people.html", users=users, following=following,
+                           suggestions=suggestions)
 
 
 # ---------- notifications ----------
