@@ -1119,9 +1119,48 @@ def unfollow(username):
 @login_required
 def people():
     me = current_user()
-    following = {f.followed_id for f in Follow.query.filter_by(follower_id=me.id)}
-    users = User.query.filter(User.id != me.id).order_by(User.username).all()
-    return render_template("people.html", users=users, following=following)
+
+    q = request.args.get("q", "").strip()[:30]
+
+    following = {
+        f.followed_id
+        for f in Follow.query.filter_by(follower_id=me.id)
+    }
+
+    query = User.query.filter(User.id != me.id)
+
+    if q:
+        query = query.filter(User.username.ilike(f"%{q}%"))
+
+    users = query.order_by(User.username).all()
+
+    dismissed = set(session.get("dismissed_recommendations", []))
+
+    suggestions = recommend_users(
+        me.id,
+        following | {me.id} | dismissed
+    )
+
+    return render_template(
+        "people.html",
+        users=users,
+        following=following,
+        suggestions=suggestions if not q else [],
+        q=q
+    )
+
+
+@app.route("/recommendations/dismiss/<username>", methods=["POST"])
+@login_required
+def dismiss_recommendation(username):
+    user = User.query.filter_by(username=username).first_or_404()
+
+    dismissed = set(session.get("dismissed_recommendations", []))
+    dismissed.add(user.id)
+
+    session["dismissed_recommendations"] = list(dismissed)
+
+    return redirect(url_for("people"))
 
 
 # ---------- notifications ----------
