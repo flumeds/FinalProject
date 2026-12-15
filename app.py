@@ -812,7 +812,7 @@ def create_post():
             media_id=item.id,
             rating=rating,
             status=status,
-            review=review
+            review=review,
             contains_spoilers=contains_spoilers
         )
     )
