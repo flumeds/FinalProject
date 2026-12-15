@@ -1480,3 +1480,33 @@ document.addEventListener("reset", (e) => {
 // Initialize existing star ratings
 document.querySelectorAll(".star-rating-container")
     .forEach(container => updateStarRating(container));
+
+// ---------- Local timestamps ----------
+function convertLocalTimes() {
+    document.querySelectorAll("time.local-time").forEach(element => {
+        const date = new Date(element.getAttribute("datetime"));
+
+        if (Number.isNaN(date.getTime())) return;
+
+        const formatted = date.toLocaleString("en-US", {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true
+        });
+
+        if (element.textContent !== formatted) {
+            element.textContent = formatted;
+        }
+    });
+}
+
+convertLocalTimes();
+
+const localTimeObserver = new MutationObserver(convertLocalTimes);
+
+localTimeObserver.observe(document.body, {
+    childList: true,
+    subtree: true
+});

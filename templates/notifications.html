@@ -18,7 +18,7 @@
       {% elif n.kind == "follow" %}
         {{ who }} started following you
       {% endif %}
-      <span class="muted">· {{ n.created.strftime("%b %d, %H:%M") }} UTC</span>
+      <span class="muted">· <time class="local-time" datetime="{{ n.created.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ n.created.strftime("%b %d, %H:%M") }} UTC</time></span>
     </p>
 
     {% if n.kind == "reply" and replies.get(n.reply_id) %}

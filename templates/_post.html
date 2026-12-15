@@ -13,7 +13,7 @@
       </a>
 
       <span class="muted">{{ p.status }}</span>
-      <span class="muted">· {{ p.created.strftime("%b %d, %H:%M") }} UTC</span>
+      <span class="muted">· <time class="local-time" datetime="{{ p.created.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ p.created.strftime("%b %d, %H:%M") }} UTC</time></span>
     </div>
 
     {% if me and p.user_id == me.id %}
@@ -344,7 +344,7 @@
           </a>
 
           <span class="muted">
-            · {{ r.created.strftime("%b %d, %H:%M") }} UTC
+            · <time class="local-time" datetime="{{ r.created.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ r.created.strftime("%b %d, %H:%M") }} UTC</time>
           </span>
 
           {% if me and r.user_id == me.id %}
