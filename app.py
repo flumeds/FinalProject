@@ -818,7 +818,7 @@ def create_post():
     )
 
     db.session.commit()
-
+    flash("Post successfully uploaded!", "success")
     return finish()
 
 

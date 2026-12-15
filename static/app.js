@@ -452,7 +452,7 @@ if (liveFeed) {
 
             // Convert returned HTML into DOM elements
             const temporary = document.createElement("div");
-            temporary.innerHTML = html;
+            convertLocalTimes(temporary);
 
             const incomingPosts = temporary.querySelectorAll(
                 "[data-post-id]"
@@ -609,7 +609,7 @@ if (liveFeed) {
     };
 
     // Check for updates every 5 seconds
-    setInterval(() => updateFeed(), 5000);
+    setInterval(() => updateFeed(true), 5000);
 }
 
 // ---------- Notification badge ----------
@@ -695,9 +695,11 @@ document.addEventListener("submit", async (e) => {
         form.querySelector("select[name=status]")?.dispatchEvent(new Event("change"));
         postDialog.close();
 
-        if (data.message) showFlash(data.message);
+        showToast(data.message || "Post successfully uploaded!", "success");
 
-        if (window.refreshFeed) await window.refreshFeed();
+        if (typeof window.refreshFeed === "function") {
+            await window.refreshFeed();
+}
 
     } catch (error) {
         console.error("Unable to create post:", error);
@@ -1483,8 +1485,8 @@ document.querySelectorAll(".star-rating-container")
     .forEach(container => updateStarRating(container));
 
 // ---------- Local timestamps ----------
-function convertLocalTimes() {
-    document.querySelectorAll("time.local-time").forEach(element => {
+function convertLocalTimes(root = document) {
+    root.querySelectorAll("time.local-time").forEach(element => {
         const date = new Date(element.getAttribute("datetime"));
 
         if (Number.isNaN(date.getTime())) return;
@@ -1505,7 +1507,9 @@ function convertLocalTimes() {
 
 convertLocalTimes();
 
-const localTimeObserver = new MutationObserver(convertLocalTimes);
+const localTimeObserver = new MutationObserver(() => {
+    convertLocalTimes();
+});
 
 localTimeObserver.observe(document.body, {
     childList: true,
